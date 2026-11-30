@@ -2399,7 +2399,7 @@ router.get("/invoices/:id/tally-xml", authMiddleware, async (req, res) => {
     if (!inv || (inv.clientId !== req.user!.userId && !isStaffAccount(req.user?.roles))) {
       return res.status(404).json({ error: "Invoice not found" });
     }
-    const { xml, number } = buildTallyXml(inv);
+    const { xml, number } = await buildTallyXml(inv);
     const filename = `${(number || "invoice").replace(/[^A-Za-z0-9-_]/g, "_")}.xml`;
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
@@ -7447,7 +7447,7 @@ async function buildGoodsPOTallyBuffer(
  * Follows Tally's standard ENVELOPE → BODY → IMPORTDATA → REQUESTDATA →
  * TALLYMESSAGE → VOUCHER schema so the file can be imported into Tally.
  */
-function buildTallyXml(inv: any): { xml: string; number: string } {
+async function buildTallyXml(inv: any): Promise<{ xml: string; number: string }> {
   const esc = (s: any) => {
     if (s === null || s === undefined) return "";
     return String(s)
@@ -7461,6 +7461,21 @@ function buildTallyXml(inv: any): { xml: string; number: string } {
   const partyName = esc(inv.debtor?.name || inv.debtorName || inv.partyName || "Customer");
   const ref = esc(inv.goodsSalesOrderNumber || inv.soNumber || inv.poNumber || "");
   const placeOfSupply = esc(inv.placeOfSupply || inv.buyerState || "");
+
+  const debtor = inv.debtorId ? await Debtor.get(inv.debtorId).catch(() => null) : null;
+  const debtorShippingAddress = debtor?.shippingAddresses?.[0];
+
+  const buyerGstin = String(inv.buyerGstin || debtor?.gstin || "").trim().toUpperCase();
+  const buyerState = inv.buyerState || debtor?.state || debtor?.billingAddresses?.[0]?.state || "";
+  const buyerAddress = inv.billingAddress || debtor?.billingAddress || debtor?.billingAddresses?.[0]?.address || "";
+  const buyerPostalCode = inv.buyerPostalCode || debtor?.postalCode || debtor?.billingAddresses?.[0]?.postalCode || "";
+  const country = debtor?.country || "India";
+
+  const consigneeGstin = String(inv.consigneeGstin || buyerGstin).trim().toUpperCase();
+  const consigneeState = inv.consigneeState || debtorShippingAddress?.state || buyerState || "";
+  const consigneePlace = inv.consigneePlace || inv.consigneeCity || debtorShippingAddress?.city || inv.deliveryCity || debtor?.city || "";
+  const consigneeAddress = inv.consigneeAddress || inv.deliveryAddress || debtorShippingAddress?.address || debtor?.shippingAddress || buyerAddress;
+  const consigneePostalCode = inv.consigneePostalCode || debtorShippingAddress?.postalCode || buyerPostalCode;
 
   const lines: any[] = Array.isArray(inv.lines) ? inv.lines : [];
   let inventoryEntries = "";
@@ -7520,13 +7535,27 @@ function buildTallyXml(inv: any): { xml: string; number: string } {
             <REFERENCE>${ref}</REFERENCE>
             <DATE>${issueDate}</DATE>
             <PARTYLEDGERNAME>${partyName}</PARTYLEDGERNAME>
+            ${buyerGstin ? `<PARTYGSTIN>${buyerGstin}</PARTYGSTIN>` : ""}
+            ${buyerGstin ? `<GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>` : ""}
+            ${placeOfSupply ? `<PLACEOFSUPPLY>${placeOfSupply}</PLACEOFSUPPLY>` : ""}
+            ${buyerState ? `<BASICBUYERSTATENAME>${buyerState}</BASICBUYERSTATENAME>` : ""}
+            <BASICBUYERCOUNTRYNAME>${country}</BASICBUYERCOUNTRYNAME>
+            ${buyerPostalCode ? `<BASICBUYERPINCODE>${buyerPostalCode}</BASICBUYERPINCODE>` : ""}
+            ${buyerAddress ? `<BASICBUYERADDRESS.LIST><BASICBUYERADDRESS>${buyerAddress}</BASICBUYERADDRESS></BASICBUYERADDRESS.LIST>` : ""}
+            ${inv.consigneeName || partyName ? `<CONSIGNEEMAILINGNAME>${inv.consigneeName || partyName}</CONSIGNEEMAILINGNAME>` : ""}
+            ${consigneePlace ? `<CONSIGNEEPLACE>${consigneePlace}</CONSIGNEEPLACE>` : ""}
+            ${consigneeState ? `<CONSIGNEESTATENAME>${consigneeState}</CONSIGNEESTATENAME>` : ""}
+            <CONSIGNEECOUNTRYNAME>${country}</CONSIGNEECOUNTRYNAME>
+            ${consigneeGstin ? `<CONSIGNEEGSTIN>${consigneeGstin}</CONSIGNEEGSTIN>` : ""}
+            ${consigneeGstin ? `<CONSIGNEEGSTREGISTRATIONTYPE>Regular</CONSIGNEEGSTREGISTRATIONTYPE>` : ""}
+            ${consigneePostalCode ? `<CONSIGNEEPINCODE>${consigneePostalCode}</CONSIGNEEPINCODE>` : ""}
+            ${consigneeAddress ? `<CONSIGNEEADDRESS.LIST><CONSIGNEEADDRESS>${consigneeAddress}</CONSIGNEEADDRESS></CONSIGNEEADDRESS.LIST>` : ""}
             <BILLWISEDETAILS.LIST>
               <NAME>New Ref</NAME>
               <BILLTYPE>New Ref</BILLTYPE>
               <AMOUNT>${grandTotal.toFixed(2)}</AMOUNT>
             </BILLWISEDETAILS.LIST>
             <VOUCHERKEY>${number}</VOUCHERKEY>
-            <PLACEOFSUPPLY>${placeOfSupply}</PLACEOFSUPPLY>
             <IRN>${irn}</IRN>
             <EWBNUMBER>${ewbNo}</EWBNUMBER>
             <VEHICLENO>${vehicle}</VEHICLENO>

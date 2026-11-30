@@ -163,7 +163,10 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
   }
 
   const body = b.finish(config.mappings.roundOffLedger, `Purchase ${pi.invoiceNumber}`, { errors, warnings });
-  const supplierAddress = supplier?.addressLine || pi.billToAddress || null;
+  const supplierAddress = pi.billToAddress || supplier?.addressLine || null;
+  const supplierGstin = String(pi.supplierGstin || supplier?.gstin || "").trim().toUpperCase();
+  const supplierPostalCode = pi.supplierPostalCode || supplier?.postalCode || "";
+  const supplierCountry = supplier?.country || "India";
 
   const parts = [
     tag("DATE", tallyDate(pi.issueDate)),
@@ -177,12 +180,16 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
     tag("NARRATION", `WhizUnik Ref: ${pi.invoiceNumber}${pi.poNumber ? ` | PO: ${pi.poNumber}` : ""}`),
     tag("PARTYLEDGERNAME", party || "UNKNOWN"),
     tag("PARTYMAILINGNAME", party || "UNKNOWN"),
+    supplierGstin ? tag("PARTYGSTIN", supplierGstin) : "",
+    supplierGstin ? tag("GSTREGISTRATIONTYPE", "Regular") : "",
+    supplierState ? tag("STATENAME", supplierState) : "",
+    supplierPostalCode ? tag("PINCODE", supplierPostalCode) : "",
     supplierAddress
-      ? list("ADDRESS", tag("ADDRESS", supplierAddress) + (supplier?.city ? tag("ADDRESS", supplier.city) : "") + tag("ADDRESS", "India"))
-      : list("ADDRESS", tag("ADDRESS", "India")),
+      ? list("ADDRESS", tag("ADDRESS", supplierAddress) + (supplier?.city ? tag("ADDRESS", supplier.city) : "") + tag("ADDRESS", supplierCountry))
+      : list("ADDRESS", tag("ADDRESS", supplierCountry)),
     tag("BASICBUYERNAME", config.companyName),
     tag("CONSIGNEEMAILINGNAME", config.companyName),
-    tag("CONSIGNEECOUNTRYNAME", "India"),
+    tag("CONSIGNEECOUNTRYNAME", supplierCountry),
     body,
   ];
 

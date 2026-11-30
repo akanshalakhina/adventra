@@ -1,4 +1,4 @@
-import { tag, tallyDate } from "../xml.js";
+import { list, tag, tallyDate } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 
@@ -22,6 +22,11 @@ export function serializeReceiptVoucher(receipt: any, ctx: ReceiptBuildContext, 
     inv?.consigneeName ||
     null)?.toString().replace(/\s+/g, " ").trim();
   const amount = round2(Number(receipt.amount) || 0);
+  const buyerGstin = String(receipt.buyerGstin || inv?.buyerGstin || debtor?.gstin || "").trim().toUpperCase();
+  const buyerState = receipt.buyerState || inv?.buyerState || debtor?.state || "";
+  const buyerPostalCode = receipt.buyerPostalCode || inv?.buyerPostalCode || debtor?.postalCode || "";
+  const buyerAddress = receipt.billingAddress || inv?.billingAddress || debtor?.billingAddress || debtor?.billingAddresses?.[0]?.address || "";
+  const country = debtor?.country || "India";
 
   if (!config.mappings.bankLedger) errors.push("Bank ledger is not configured.");
   if (!party) errors.push("Receipt is not linked to an invoice / customer ledger.");
@@ -59,6 +64,11 @@ export function serializeReceiptVoucher(receipt: any, ctx: ReceiptBuildContext, 
       receipt.utr ? ` | UTR: ${receipt.utr}` : ""
     }`),
     tag("PARTYLEDGERNAME", party || "UNKNOWN"),
+    buyerGstin ? tag("PARTYGSTIN", buyerGstin) : "",
+    buyerGstin ? tag("GSTREGISTRATIONTYPE", "Regular") : "",
+    buyerState ? tag("STATENAME", buyerState) : "",
+    buyerPostalCode ? tag("PINCODE", buyerPostalCode) : "",
+    buyerAddress ? list("ADDRESS", tag("ADDRESS", buyerAddress) + tag("ADDRESS", country)) : list("ADDRESS", tag("ADDRESS", country)),
     body,
   ];
 

@@ -1,4 +1,4 @@
-import { tag, tallyDate } from "../xml.js";
+import { list, tag, tallyDate } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 
@@ -21,6 +21,11 @@ export function serializePaymentVoucher(pi: any, ctx: PaymentBuildContext) {
     pi.vendorName ||
     null)?.toString().replace(/\s+/g, " ").trim();
   const amount = round2(Number(pi.amountPaid) || 0);
+  const supplierGstin = String(pi.supplierGstin || supplier?.gstin || "").trim().toUpperCase();
+  const supplierState = supplier?.state || "";
+  const supplierPostalCode = pi.supplierPostalCode || supplier?.postalCode || "";
+  const supplierAddress = pi.billToAddress || supplier?.addressLine || null;
+  const supplierCountry = supplier?.country || "India";
 
   if (!config.mappings.bankLedger) errors.push("Bank ledger is not configured.");
   if (!party) errors.push("Supplier ledger name is missing (vendor not found).");
@@ -58,6 +63,11 @@ export function serializePaymentVoucher(pi: any, ctx: PaymentBuildContext) {
     tag("REFERENCE", docRef),
     tag("NARRATION", `Payment against ${pi.invoiceNumber}${pi.utr ? ` | UTR: ${pi.utr}` : ""}`),
     tag("PARTYLEDGERNAME", party || "UNKNOWN"),
+    supplierGstin ? tag("PARTYGSTIN", supplierGstin) : "",
+    supplierGstin ? tag("GSTREGISTRATIONTYPE", "Regular") : "",
+    supplierState ? tag("STATENAME", supplierState) : "",
+    supplierPostalCode ? tag("PINCODE", supplierPostalCode) : "",
+    supplierAddress ? list("ADDRESS", tag("ADDRESS", supplierAddress) + tag("ADDRESS", supplierCountry)) : list("ADDRESS", tag("ADDRESS", supplierCountry)),
     body,
   ];
 
