@@ -45,6 +45,7 @@ describe("DynamoDB GSI item hydration", () => {
       sk: "PRODUCT#newer",
       name: "Product newer",
     });
+
   });
 
   it("hydrates GSI2 reads and applies the requested base-item projection", async () => {
@@ -59,5 +60,17 @@ describe("DynamoDB GSI item hydration", () => {
       id: "one",
     });
     expect(result[0]).not.toHaveProperty("name");
+  });
+
+  it("preserves full GSI results when KEYS_ONLY mode is disabled", async () => {
+    dynamodbConfig.gsiKeysOnly = false;
+    await db.putItem(product("one", "2026-01-01"));
+
+    const result = await db.queryByGSI1("client-1");
+
+    expect(result.items[0]).toMatchObject({
+      id: "one",
+      name: "Product one",
+    });
   });
 });

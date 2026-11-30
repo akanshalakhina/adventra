@@ -191,6 +191,10 @@ export const config = {
     applicationStatus: process.env.AMAZON_APPLICATION_STATUS || null,
     lwaEndpoint: process.env.AMAZON_LWA_ENDPOINT || "https://api.amazon.com/auth/o2/token",
     syncLookbackDays: parseInt(process.env.AMAZON_SYNC_LOOKBACK_DAYS || "30", 10),
+    orderRetentionDays: Math.max(
+      1,
+      parseInt(process.env.AMAZON_ORDER_RETENTION_DAYS || "7", 10) || 7,
+    ),
     isConfigured: Boolean(process.env.AMAZON_CLIENT_ID && process.env.AMAZON_CLIENT_SECRET && process.env.AMAZON_REFRESH_TOKEN),
   },
 

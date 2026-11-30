@@ -10,6 +10,9 @@ import * as InvoiceModel from "../models/marketplace-amazon-invoice-record.js";
 import { parseAmazonReportTable, normalizeInvoiceReportRows, type ParsedAmazonInvoice } from "../lib/amazon-report-parser.js";
 import { config } from "../config.js";
 import * as db from "../dynamodb.js";
+import {
+  isAmazonOrderWithinRetention,
+} from "../lib/amazon-order-retention.js";
 import { amazonApplicationStatus, type DashboardStatus } from "../lib/amazon-application-status.js";
 
 type Module = SyncStatusModel.MarketplaceAmazonSyncStatus["module"];
@@ -357,21 +360,20 @@ export class AmazonSyncService {
     let totalSkipped = 0;
     let totalRejected = 0;
     let nextToken: string | null = null;
-    let lastUpdatedAfter = null;
     let pages = 0;
     let lastHttpStatus: number | null = null;
 
-    const existing = await SyncStatusModel.findByClientAndModule(clientId, "orders");
-    if (existing?.lastCursor) lastUpdatedAfter = existing.lastCursor;
-    else lastUpdatedAfter = defaultLookback();
+    const createdAfter = new Date(
+      Date.now() - config.amazon.orderRetentionDays * 86_400_000,
+    ).toISOString();
 
     log.info({
       operation: "syncOrders",
       stage: "before",
       config: {
-        lookback: lastUpdatedAfter,
+        createdAfter,
+        retentionDays: config.amazon.orderRetentionDays,
         pageSize: 100,
-        resumeFromCursor: Boolean(existing?.lastCursor),
       },
     });
 
@@ -381,11 +383,11 @@ export class AmazonSyncService {
         log.debug({
           operation: "syncOrders",
           stage: "pagination",
-          config: { page: pages, nextToken: nextToken ? "[present]" : null, lastUpdatedAfter },
+          config: { page: pages, nextToken: nextToken ? "[present]" : null, createdAfter },
         });
 
         const resp = await amazonSpApi.getOrders({
-          lastUpdatedAfter,
+          createdAfter,
           maxResults: 100,
           nextToken: nextToken || undefined,
           traceId,
@@ -413,6 +415,15 @@ export class AmazonSyncService {
           try {
             totalParsed += 1;
             const normalized = normalizeOrder(clientId, order);
+            if (
+              !isAmazonOrderWithinRetention(
+                normalized.orderDate,
+                config.amazon.orderRetentionDays,
+              )
+            ) {
+              skipped += 1;
+              continue;
+            }
             const existingOrder = await OrderModel.findByAmazonOrderId(clientId, normalized.amazonOrderId);
             if (existingOrder) {
               await OrderModel.update(existingOrder.id, {
@@ -456,7 +467,7 @@ export class AmazonSyncService {
       const endMs = Date.now();
       // Determine status: EMPTY if 0 records received from Amazon, SUCCESS otherwise
       const status = totalReceived === 0 ? "EMPTY" : "Synchronized";
-      const lastCursor = lastUpdatedAfter || defaultLookback();
+      const lastCursor = createdAfter;
       const dashboardStatus = totalReceived === 0 ? "EMPTY" : "SUCCESS";
       await SyncStatusModel.upsert({
         clientId,
@@ -538,13 +549,20 @@ export class AmazonSyncService {
     // One record per real Amazon order (through the lookup records); fall back to
     // the order list for clients whose orders predate the lookup records.
     const refs = await OrderModel.listOrderRefs(clientId);
-    const orders = refs.length
+    const storedOrders = refs.length
       ? ((await Promise.all(refs.map((r) => OrderModel.get(r.orderId)))).filter(Boolean) as OrderModel.MarketplaceAmazonOrder[])
       : await OrderModel.list(clientId);
+    const orders = storedOrders.filter(
+      (order) => isAmazonOrderWithinRetention(order.orderDate, config.amazon.orderRetentionDays),
+    );
     log.info({
       operation: "syncOrderItems",
       stage: "before",
-      config: { sourceOrders: orders.length, fromLookupRecords: refs.length > 0 },
+      config: {
+        sourceOrders: orders.length,
+        excludedOutsideRetention: storedOrders.length - orders.length,
+        fromLookupRecords: refs.length > 0,
+      },
     });
 
     if (orders.length === 0) {

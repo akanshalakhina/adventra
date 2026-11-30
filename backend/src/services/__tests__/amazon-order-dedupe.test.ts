@@ -22,7 +22,7 @@ const rows = (type: string) => [...fake.table.values()].filter((i: any) => i.ent
 const amazonOrders = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     AmazonOrderId: `402-0000000-${String(i).padStart(7, "0")}`,
-    PurchaseDate: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(),
+    PurchaseDate: new Date(Date.now() - (n - i) * 60_000).toISOString(),
     LastUpdateDate: "2026-11-20T00:00:00Z",
     OrderStatus: "Unshipped",
     FulfillmentChannel: "MFN",
@@ -53,6 +53,30 @@ beforeEach(() => {
 });
 
 describe("orders sync", () => {
+  it("requests only orders created within the configured retention window", async () => {
+    await amazonSync.run("orders", CLIENT);
+
+    const [request] = vi.mocked(amazonSpApi.getOrders).mock.calls[0]!;
+    expect(request.createdAfter).toBeTruthy();
+    expect(request.lastUpdatedAfter).toBeUndefined();
+    const ageMs = Date.now() - Date.parse(request.createdAfter!);
+    const retentionMs = config.amazon.orderRetentionDays * 86_400_000;
+    expect(ageMs).toBeGreaterThanOrEqual(retentionMs - 1_000);
+    expect(ageMs).toBeLessThan(retentionMs + 1_000);
+  });
+
+  it("does not save an order older than the retention window even if returned by Amazon", async () => {
+    orderPages = [{
+      ...amazonOrders(1)[0],
+      PurchaseDate: "2020-01-01T00:00:00.000Z",
+    }];
+
+    const result = await amazonSync.run("orders", CLIENT);
+
+    expect(result.recordsSkipped).toBe(1);
+    expect(rows("MarketplaceAmazonOrder")).toHaveLength(0);
+  });
+
   it("keeps one record per Amazon order across repeated syncs, even past 500 orders", async () => {
     orderPages = amazonOrders(600);
     await amazonSync.run("orders", CLIENT);
@@ -105,6 +129,36 @@ describe("orders sync", () => {
 });
 
 describe("order-items sync", () => {
+  it("fetches order items only for orders inside the retention window", async () => {
+    const baseOrder = {
+      clientId: CLIENT,
+      amazonSku: "",
+      productName: "",
+      colour: null,
+      size: null,
+      quantity: 1,
+      sellingPrice: 1,
+      discount: 0,
+      shippingMethod: "",
+      fulfilmentType: "SellerFlex" as const,
+    };
+    await OrderModel.create({
+      ...baseOrder,
+      amazonOrderId: "old-order",
+      orderDate: "2020-01-01T00:00:00.000Z",
+    });
+    await OrderModel.create({
+      ...baseOrder,
+      amazonOrderId: "recent-order",
+      orderDate: new Date().toISOString(),
+    });
+
+    await amazonSync.run("order-items", CLIENT);
+
+    expect(vi.mocked(amazonSpApi.getOrderItems)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(amazonSpApi.getOrderItems).mock.calls[0]![0].amazonOrderId).toBe("recent-order");
+  });
+
   it("writes each item once, fills SKU and product name on the order, and skips current orders next time", async () => {
     orderPages = amazonOrders(3);
     await amazonSync.run("orders", CLIENT);

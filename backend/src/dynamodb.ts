@@ -642,7 +642,9 @@ export async function queryByGSI1(
     ScanIndexForward: options?.reverse !== undefined ? !options.reverse : false,
     ExclusiveStartKey: options?.exclusiveStartKey,
   });
-  applyIndexKeyProjection(params as Record<string, any>);
+  if (config.dynamodb.gsiKeysOnly) {
+    applyIndexKeyProjection(params as Record<string, any>);
+  }
 
   if (options?.entityType) {
     params.KeyConditionExpression += " AND begins_with(gsi1sk, :type)";
@@ -811,7 +813,9 @@ export async function queryByGSI2(
     ScanIndexForward: options?.reverse !== undefined ? !options.reverse : true,
     ExclusiveStartKey: options?.exclusiveStartKey,
   });
-  applyIndexKeyProjection(params as Record<string, any>);
+  if (config.dynamodb.gsiKeysOnly) {
+    applyIndexKeyProjection(params as Record<string, any>);
+  }
   const result = await instrumentRead(
     { operation: "Query", entityType },
     () => docClient.send(new QueryCommand(params)),
