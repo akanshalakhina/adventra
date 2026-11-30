@@ -643,6 +643,7 @@ export class AmazonSyncService {
               ...normalized,
               createdAt: order.createdAt ?? now,
               updatedAt: now,
+              ttl: Math.floor(Date.now() / 1000) + 7 * 86_400,
             } as any);
             written += 1;
             totalInserted += 1;

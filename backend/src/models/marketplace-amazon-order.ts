@@ -61,6 +61,8 @@ export interface MarketplaceAmazonOrder {
   itemsSyncedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  /** DynamoDB TTL (epoch seconds). Order auto-expires 7 days after creation. */
+  ttl?: number;
 }
 
 function key(id: string) {
@@ -195,6 +197,7 @@ export async function create(
     itemsSyncedAt: data.itemsSyncedAt ?? null,
     createdAt: now,
     updatedAt: now,
+    ttl: Math.floor(Date.now() / 1000) + 7 * 86_400,
   };
   await db.putItem(item);
   // If another writer registered this Amazon order first, keep theirs and drop ours.

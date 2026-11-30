@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dynamodb:gsi-projection": "tsx scripts/migrate-gsi-projections.ts",
+    "dynamodb:create-indexes": "node create-indexes.mjs",
+    "dynamodb:enable-ttl": "node enable-ttl.mjs",
     "amazon:retain-orders": "tsx scripts/retain-amazon-orders.ts",
     "myntra:mockify": "tsx scripts/myntra-mockify.ts",
     "start": "node dist/server.js"
