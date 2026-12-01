@@ -26,7 +26,13 @@ export function serializeCreditNoteVoucher(
   const config = ctx.config;
   const errors: string[] = [];
   const warnings: string[] = [];
-  const sourceDoc = note.invoiceId ? invoicesById.get(note.invoiceId) : null;
+  const invRef =
+    note.invoiceId ||
+    note.sourceInvoiceId ||
+    note.appliedInvoiceId ||
+    note.marketplaceLinks?.invoiceRecordId ||
+    null;
+  const sourceDoc = invRef ? invoicesById.get(invRef) : null;
   const debtor = sourceDoc ? ctx.debtorsById.get(sourceDoc.debtorId) : null;
   const party = String((debtor && debtor.name) || note.counterparty || "").replace(/\s+/g, " ").trim() || null;
   const amount = round2(Number(note.amount) || 0);
@@ -36,6 +42,7 @@ export function serializeCreditNoteVoucher(
   const ut = ctx.isUnionTerritory(config.homeState);
   const heads = ctx.gstHeadNames(config, intra, ut, "output");
   const lines: any[] = note.lineItems || [];
+  const hasInventoryLines = lines.some((l) => Boolean(l?.productId || l?.sku || l?.name));
 
   if (!party) errors.push("Customer ledger name is missing on credit note.");
   if (!sourceDoc) errors.push("Referenced bill missing — original invoice for credit note.");
@@ -54,7 +61,7 @@ export function serializeCreditNoteVoucher(
     grandTotal: note.amount,
   });
 
-  if (lines.length) {
+  if (hasInventoryLines) {
     for (const line of lines) {
       const qtyValue = Number(line.quantity) || 0;
       const lineAmount = ctx.invoiceLineAmount(line);
@@ -114,7 +121,7 @@ export function serializeCreditNoteVoucher(
     }
   } else {
     const tax = round2(Number(note.taxAmount) || 0);
-    const taxable = round2(Number(note.subtotal) || amount - tax);
+    const taxable = round2(note.subtotal != null ? Number(note.subtotal) : amount - tax);
     taxableTotal = taxable;
     gstTotal = tax;
     b.add({
@@ -154,13 +161,14 @@ export function serializeCreditNoteVoucher(
 
   const body = b.finish(config.mappings.roundOffLedger, `Credit note ${note.noteNumber}`, { errors, warnings });
 
+  const view = hasInventoryLines ? "Invoice Voucher View" : "Accounting Voucher View";
   const parts = [
     tag("DATE", tallyDate(note.noteDate)),
     tag("EFFECTIVEDATE", tallyDate(note.noteDate)),
     tag("VOUCHERTYPENAME", "Credit Note"),
-    tag("PERSISTEDVIEW", "Invoice Voucher View"),
-    tag("VCHENTRYMODE", "Item Invoice"),
-    tag("ISINVOICE", "Yes"),
+    tag("PERSISTEDVIEW", view),
+    hasInventoryLines ? tag("VCHENTRYMODE", "Item Invoice") : "",
+    hasInventoryLines ? tag("ISINVOICE", "Yes") : "",
     tag("REFERENCE", note.noteNumber),
     tag("NARRATION", `Credit note against ${note.appliedInvoiceNumber || sourceDoc?.invoiceNumber || "original invoice"}${
       note.reason ? ` | ${note.reason}` : ""
@@ -170,7 +178,7 @@ export function serializeCreditNoteVoucher(
     body,
   ];
 
-  const xml = `<VOUCHER VCHTYPE="Credit Note" ACTION="Create" OBJVIEW="Invoice Voucher View">${parts.join("")}</VOUCHER>`;
+  const xml = `<VOUCHER VCHTYPE="Credit Note" ACTION="Create" OBJVIEW="${view}">${parts.join("")}</VOUCHER>`;
 
   return {
     xml,

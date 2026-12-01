@@ -138,6 +138,8 @@ export function SalesReturnModal({
       setResult({ note: data });
       qc.invalidateQueries({ queryKey: ["credit-debit-notes"] });
       qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["tally-records"] });
+      qc.invalidateQueries({ queryKey: ["tally-overview"] });
       onCreated();
       toast.success("Credit note submitted for checker approval");
     },

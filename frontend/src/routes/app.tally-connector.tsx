@@ -686,6 +686,13 @@ function MasterExportPanel({
         {/* Data Table */}
         {recordsQuery.isLoading ? (
           <div className="h-48 animate-pulse rounded-xl border border-border bg-muted/40" />
+        ) : recordsQuery.isError ? (
+          <EmptyState
+            icon={<AlertTriangle className="h-5 w-5 text-rose-600" />}
+            title="Failed to load records"
+            description={(recordsQuery.error as any)?.message || "Could not load records for this export type."}
+            action={<Button size="sm" variant="outline" onClick={() => recordsQuery.refetch()}>Retry</Button>}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<FileCode2 className="h-5 w-5" />}
@@ -1072,6 +1079,13 @@ function TransactionExportPanel({
         {/* Transactions Table */}
         {recordsQuery.isLoading ? (
           <div className="h-48 animate-pulse rounded-xl border border-border bg-muted/40" />
+        ) : recordsQuery.isError ? (
+          <EmptyState
+            icon={<AlertTriangle className="h-5 w-5 text-rose-600" />}
+            title="Failed to load transactions"
+            description={(recordsQuery.error as any)?.message || "Could not load records for this transaction type."}
+            action={<Button size="sm" variant="outline" onClick={() => recordsQuery.refetch()}>Retry</Button>}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<FileCode2 className="h-5 w-5" />}

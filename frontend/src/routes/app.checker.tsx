@@ -309,6 +309,8 @@ function CheckerPage() {
       qc.invalidateQueries({ queryKey: ["purchase_invoices"] });
       qc.invalidateQueries({ queryKey: ["supplier-credits"] });
       qc.invalidateQueries({ queryKey: ["stock_movements_all"] });
+      qc.invalidateQueries({ queryKey: ["tally-records"] });
+      qc.invalidateQueries({ queryKey: ["tally-overview"] });
       toast.success(
         vars.purchaseReturnId
           ? vars.decision === "approved"

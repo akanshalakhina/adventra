@@ -526,9 +526,18 @@ async function loadContextByIds(
     case "purchases":
       primaryRows.push(...(await Promise.all(ids.map((id) => request.getPurchaseInvoice(id)))).filter(Boolean));
       break;
-    case "receipts":
-      primaryRows.push(...(await Promise.all(ids.map((id) => request.getReceipt(id)))).filter(Boolean));
+    case "receipts": {
+      const realIds = ids.filter((id) => !id.startsWith("invoice-receipt:"));
+      const syntheticInvoiceIds = ids
+        .filter((id) => id.startsWith("invoice-receipt:"))
+        .map((id) => id.slice("invoice-receipt:".length))
+        .filter(Boolean);
+      if (realIds.length) {
+        primaryRows.push(...(await Promise.all(realIds.map((id) => request.getReceipt(id)))).filter(Boolean));
+      }
+      for (const invId of syntheticInvoiceIds) invoiceIds.add(invId);
       break;
+    }
     case "payments":
       primaryRows.push(...(await Promise.all(ids.map((id) => request.getPurchaseInvoice(id)))).filter(Boolean));
       break;
@@ -545,8 +554,18 @@ async function loadContextByIds(
     if (row.vendorId) vendorIds.add(row.vendorId);
     if (row.billToSupplierId) vendorIds.add(row.billToSupplierId);
     if (row.productId) productIds.add(row.productId);
-    if (row.invoiceId) invoiceIds.add(row.invoiceId);
-    if (row.purchaseInvoiceId) purchaseInvoiceIds.add(row.purchaseInvoiceId);
+    const noteKind = String(row.kind || "").trim().toLowerCase();
+    const invRef =
+      row.invoiceId ||
+      row.sourceInvoiceId ||
+      (exportType === "credit-notes" || noteKind === "credit" ? row.appliedInvoiceId : null) ||
+      row.marketplaceLinks?.invoiceRecordId;
+    if (invRef) invoiceIds.add(invRef);
+    const piRef =
+      row.purchaseInvoiceId ||
+      row.sourcePurchaseInvoiceId ||
+      (exportType === "debit-notes" || noteKind === "debit" ? row.appliedInvoiceId : null);
+    if (piRef) purchaseInvoiceIds.add(piRef);
     collectProductIds(row, productIds);
   }
 
@@ -906,13 +925,15 @@ export async function listSelectable(
     for (const s of suppliers as any[]) supplierById.set(s.id, s);
     for (const v of vendors as any[]) supplierById.set(v.id, { ...v, companyName: v.companyName || v.name });
     for (const n of rows as any[]) {
-      if (n.kind !== want) continue;
+      if (String(n.kind || "").trim().toLowerCase() !== want) continue;
       let party = n.counterparty || null;
       if (want === "credit") {
-        const source = n.invoiceId ? invoiceById.get(n.invoiceId) : null;
+        const invRef = n.invoiceId || n.sourceInvoiceId || n.appliedInvoiceId || n.marketplaceLinks?.invoiceRecordId || null;
+        const source = invRef ? invoiceById.get(invRef) : null;
         party = party || (source ? debtorById.get(source.debtorId)?.name : null) || source?.customerName || null;
       } else {
-        const source = n.purchaseInvoiceId ? purchaseById.get(n.purchaseInvoiceId) : null;
+        const piRef = n.purchaseInvoiceId || n.sourcePurchaseInvoiceId || n.appliedInvoiceId || null;
+        const source = piRef ? purchaseById.get(piRef) : null;
         const supplier = source ? supplierById.get(source.vendorId) || supplierById.get(source.billToSupplierId) : null;
         party = party || supplier?.companyName || supplier?.name || source?.supplierName || null;
       }
@@ -1173,9 +1194,27 @@ export async function buildRecords(
         purchases = (await Promise.all([...idSet!].map((id) => request.getPurchaseInvoice(id)))).filter(Boolean);
         break;
       case "receipts": {
-        receipts = (await Promise.all([...idSet!].map((id) => request.getReceipt(id)))).filter(Boolean);
-        const refInvoiceIds = new Set<string>();
-        for (const r of receipts) if (r.invoiceId) refInvoiceIds.add(r.invoiceId);
+        const realIds = [...idSet!].filter((id) => !id.startsWith("invoice-receipt:"));
+        const syntheticInvoiceIds = [...idSet!]
+          .filter((id) => id.startsWith("invoice-receipt:"))
+          .map((id) => id.slice("invoice-receipt:".length))
+          .filter(Boolean);
+        const fetchedReceipts = realIds.length
+          ? (await Promise.all(realIds.map((id) => request.getReceipt(id)))).filter(Boolean)
+          : [];
+        const refInvoiceIds = new Set<string>(syntheticInvoiceIds);
+        for (const r of fetchedReceipts) if (r.invoiceId) refInvoiceIds.add(r.invoiceId);
+        if (syntheticInvoiceIds.length) {
+          const allReceipts = await request.receipts();
+          const byId = new Map<string, any>();
+          for (const r of fetchedReceipts) byId.set(r.id, r);
+          for (const r of allReceipts as any[]) {
+            if (r?.invoiceId && refInvoiceIds.has(r.invoiceId)) byId.set(r.id, r);
+          }
+          receipts = [...byId.values()];
+        } else {
+          receipts = fetchedReceipts;
+        }
         invoices = (await Promise.all([...refInvoiceIds].map((id) => request.getInvoice(id)))).filter(Boolean);
         break;
       }
@@ -1188,8 +1227,18 @@ export async function buildRecords(
         const refInvoiceIds = new Set<string>();
         const refPurchaseIds = new Set<string>();
         for (const n of notes) {
-          if (n.invoiceId) refInvoiceIds.add(n.invoiceId);
-          if (n.purchaseInvoiceId) refPurchaseIds.add(n.purchaseInvoiceId);
+          const noteKind = String(n.kind || "").trim().toLowerCase();
+          const invRef =
+            n.invoiceId ||
+            n.sourceInvoiceId ||
+            (noteKind === "credit" ? n.appliedInvoiceId : null) ||
+            n.marketplaceLinks?.invoiceRecordId;
+          if (invRef) refInvoiceIds.add(invRef);
+          const piRef =
+            n.purchaseInvoiceId ||
+            n.sourcePurchaseInvoiceId ||
+            (noteKind === "debit" ? n.appliedInvoiceId : null);
+          if (piRef) refPurchaseIds.add(piRef);
         }
         invoices = (await Promise.all([...refInvoiceIds].map((id) => request.getInvoice(id)))).filter(Boolean);
         purchases = (await Promise.all([...refPurchaseIds].map((id) => request.getPurchaseInvoice(id)))).filter(Boolean);
@@ -1309,7 +1358,7 @@ export async function buildRecords(
   } else if (exportType === "credit-notes" || exportType === "debit-notes") {
     const want = exportType === "credit-notes" ? "credit" : "debit";
     for (const row of notes as any[]) {
-      if (row.kind !== want) continue;
+      if (String(row.kind || "").trim().toLowerCase() !== want) continue;
       if (idSet && !idSet.has(row.id)) continue;
       const res =
         want === "credit"

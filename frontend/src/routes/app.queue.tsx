@@ -447,6 +447,8 @@ export function QueuePage({
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["purchase_invoices"] });
       qc.invalidateQueries({ queryKey: ["credit-debit-notes"] });
+      qc.invalidateQueries({ queryKey: ["tally-records"] });
+      qc.invalidateQueries({ queryKey: ["tally-overview"] });
       toast.success("Note applied to invoice");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Failed"),

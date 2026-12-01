@@ -70,6 +70,8 @@ export function NotesPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["credit-debit-notes"] });
+      qc.invalidateQueries({ queryKey: ["tally-records"] });
+      qc.invalidateQueries({ queryKey: ["tally-overview"] });
       toast.success("Removed");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Failed"),
@@ -81,6 +83,8 @@ export function NotesPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["credit-debit-notes"] });
+      qc.invalidateQueries({ queryKey: ["tally-records"] });
+      qc.invalidateQueries({ queryKey: ["tally-overview"] });
       toast.success("Voided");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Failed"),
@@ -322,7 +326,11 @@ export function NotesPage() {
         <NewNoteModal
           userId={user.id}
           onClose={() => setOpen(false)}
-          onCreated={() => qc.invalidateQueries({ queryKey: ["credit-debit-notes"] })}
+          onCreated={() => {
+            qc.invalidateQueries({ queryKey: ["credit-debit-notes"] });
+            qc.invalidateQueries({ queryKey: ["tally-records"] });
+            qc.invalidateQueries({ queryKey: ["tally-overview"] });
+          }}
         />
       )}
 
