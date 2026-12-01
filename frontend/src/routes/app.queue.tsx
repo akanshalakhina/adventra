@@ -22,6 +22,7 @@ import {
   Receipt,
   CreditCard,
   FileText,
+  Download,
 } from "lucide-react";
 import { TableSkeleton } from "@/components/skeletons";
 import { toast } from "sonner";
@@ -1020,6 +1021,7 @@ export function QueuePage({
                       <th className="px-5 py-2 text-left font-normal">Account</th>
                       <th className="px-5 py-2 text-left font-normal">Status</th>
                       <th className="px-5 py-2 text-left font-normal">Submitted</th>
+                      <th className="px-5 py-2 text-left font-normal">Tally XML</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1042,6 +1044,18 @@ export function QueuePage({
                           </td>
                           <td className="px-5 py-3 text-xs text-muted-foreground">
                             {field(r, "submitted_by", "submittedBy") ?? "—"}
+                          </td>
+                          <td className="px-5 py-3">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                api.paymentReceipts.downloadReceiptTallyXml(r.id, `${field(r, "receipt_number", "receiptNumber") || r.id.slice(0, 8)}.xml`);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[10px] text-muted-foreground hover:border-primary hover:text-primary"
+                              title="Download Tally XML import"
+                            >
+                              <Download className="h-3 w-3" /> XML
+                            </button>
                           </td>
                         </tr>
                       );

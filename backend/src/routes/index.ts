@@ -162,12 +162,16 @@ import * as WorkflowTask from "../models/workflow-task.js";
 import * as DocTimeline from "../models/doc-timeline.js";
 import { writeEvent } from "../models/domain-event.js";
 import * as PaymentReceipt from "../models/payment-receipt.js";
+import * as Tally from "../models/tally.js";
 import * as NotificationLog from "../models/notification-log.js";
 import * as WorkflowSettings from "../models/workflow-settings.js";
 import AmazonIntegration from "./amazon-integration.js";
 import TallyIntegration from "./tally.js";
 import FlipkartIntegration from "./flipkart-integration.js";
 import MyntraIntegration from "./myntra-integration.js";
+import { serializeReceiptVoucher } from "../services/tally/serializers/receiptSerializer.js";
+import { VoucherBuilder } from "../services/tally/engine.js";
+import { envelope, message, tallyDate } from "../services/tally/xml.js";
 import MarketplaceChannels from "./marketplace-channels.js";
 import * as db from "../dynamodb.js";
 import * as AuditLog from "../models/audit-log.js";
@@ -452,7 +456,7 @@ router.get("/users/:id", authMiddleware, async (req, res) => {
     }
     return res.json(safe);
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -2401,6 +2405,50 @@ router.get("/invoices/:id/tally-xml", authMiddleware, async (req, res) => {
     }
     const { xml, number } = await buildTallyXml(inv);
     const filename = `${(number || "invoice").replace(/[^A-Za-z0-9-_]/g, "_")}.xml`;
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(xml);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /receipts/:id/tally-xml — download a payment receipt in Tally XML import format. */
+router.get("/receipts/:id/tally-xml", authMiddleware, async (req, res) => {
+  try {
+    const receipt = await PaymentReceipt.get(req.params.id);
+    if (!receipt || (receipt.clientId !== req.user!.userId && !isStaffAccount(req.user?.roles))) {
+      return res.status(404).json({ error: "Receipt not found" });
+    }
+    const config = await Tally.getConfig("shared") || await Tally.getConfig(req.user!.userId);
+    if (!config) {
+      return res.status(400).json({ error: "Tally company name is not configured." });
+    }
+    const inv = receipt.invoiceId ? await Invoice.get(receipt.invoiceId).catch(() => null) : null;
+    const debtor = inv ? await Debtor.get(inv.debtorId).catch(() => null) : null;
+    const debtorsById = new Map<string, any>();
+    if (debtor) debtorsById.set(debtor.id, debtor);
+    if (inv && inv.debtorId && !debtorsById.has(inv.debtorId)) {
+      const d2 = await Debtor.get(inv.debtorId).catch(() => null);
+      if (d2) debtorsById.set(d2.id, d2);
+    }
+    const invoicesById = new Map<string, any>();
+    if (inv) invoicesById.set(inv.id, inv);
+    const resXml = serializeReceiptVoucher(receipt, {
+      config,
+      debtorsById,
+      VoucherBuilder,
+    }, invoicesById);
+    if (resXml.errors.length > 0) {
+      return res.status(422).json({ error: resXml.errors.join("; "), errors: resXml.errors });
+    }
+    const xml = envelope({
+      reportName: "Vouchers",
+      companyName: config.companyName,
+      messages: [message(resXml.xml)],
+    });
+    const docNumber = resXml.docNumber || `RCT-${receipt.id.slice(0, 8)}`;
+    const filename = `${docNumber.replace(/[^A-Za-z0-9-_]/g, "_")}.xml`;
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.send(xml);

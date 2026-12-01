@@ -63,8 +63,11 @@ export function SalesReturnModal({
           invoiceQty,
           already,
           eligible,
-          unitPrice: Number(l.unit_price) || 0,
-          gstRate: l.gst_rate == null ? 0 : Number(l.gst_rate) || 0,
+          unitPrice: Number(l.unit_price ?? l.unitPrice) || 0,
+          gstRate: l.gst_rate == null ? 0 : Number(l.gst_rate ?? l.gstRate) || 0,
+          unit: l.unit ?? l.uom,
+          hsnCode: l.hsn_code ?? l.hsnCode,
+          productId: l.product_id ?? l.productId,
         };
       }),
     [invoice, previouslyReturned],
@@ -97,9 +100,14 @@ export function SalesReturnModal({
       const payloadLines = chosen
         .filter((l: any) => l.qty > 0)
         .map((l: any) => ({
-          description: l.name,
+          name: l.name,
+          sku: l.sku || null,
           quantity: l.qty,
-          unit_price: l.unitPrice,
+          unitPrice: l.unitPrice,
+          gstRate: l.gstRate,
+          hsnCode: l.hsnCode || null,
+          unit: l.unit || "pics",
+          productId: l.productId || null,
           line_total: l.qty * l.unitPrice,
         }));
       if (payloadLines.length === 0) throw new Error("Enter a quantity to return");

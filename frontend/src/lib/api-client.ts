@@ -357,6 +357,7 @@ const api = {
       a.remove();
       URL.revokeObjectURL(url);
     },
+    // Tally ERP 9 XML import download for receipts.
     // Tally ERP 9 XML import download.
     downloadTallyXml: async (id: string, filename: string) => {
       const res = await fetch(`${API_URL}/invoices/${id}/tally-xml`, { credentials: "include" });
@@ -1106,6 +1107,24 @@ const api = {
   // Customer payment receipts (Treasury verification queue).
   paymentReceipts: {
     list: () => api.get<any[]>("/payment-receipts"),
+    downloadReceiptTallyXml: async (id: string, filename: string) => {
+      const res = await fetch(`${API_URL}/receipts/${id}/tally-xml`, { credentials: "include" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as any).error || "Could not download receipt Tally XML");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const disp = res.headers.get("content-disposition") || "";
+      const m = disp.match(/filename="?([^"]+)"?/);
+      a.download = m?.[1] ?? `${filename}.xml`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
   },
 
   // Supplier/customer payment batches, used by the Treasury payment tabs.
