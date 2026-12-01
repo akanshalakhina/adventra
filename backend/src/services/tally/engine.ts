@@ -909,10 +909,10 @@ export async function listSelectable(
       if (n.kind !== want) continue;
       let party = n.counterparty || null;
       if (want === "credit") {
-        const source = n.sourceInvoiceId ? invoiceById.get(n.sourceInvoiceId) : null;
+        const source = n.invoiceId ? invoiceById.get(n.invoiceId) : null;
         party = party || (source ? debtorById.get(source.debtorId)?.name : null) || source?.customerName || null;
       } else {
-        const source = n.sourcePurchaseInvoiceId ? purchaseById.get(n.sourcePurchaseInvoiceId) : null;
+        const source = n.purchaseInvoiceId ? purchaseById.get(n.purchaseInvoiceId) : null;
         const supplier = source ? supplierById.get(source.vendorId) || supplierById.get(source.billToSupplierId) : null;
         party = party || supplier?.companyName || supplier?.name || source?.supplierName || null;
       }
@@ -1188,8 +1188,8 @@ export async function buildRecords(
         const refInvoiceIds = new Set<string>();
         const refPurchaseIds = new Set<string>();
         for (const n of notes) {
-          if (n.sourceInvoiceId) refInvoiceIds.add(n.sourceInvoiceId);
-          if (n.sourcePurchaseInvoiceId) refPurchaseIds.add(n.sourcePurchaseInvoiceId);
+          if (n.invoiceId) refInvoiceIds.add(n.invoiceId);
+          if (n.purchaseInvoiceId) refPurchaseIds.add(n.purchaseInvoiceId);
         }
         invoices = (await Promise.all([...refInvoiceIds].map((id) => request.getInvoice(id)))).filter(Boolean);
         purchases = (await Promise.all([...refPurchaseIds].map((id) => request.getPurchaseInvoice(id)))).filter(Boolean);

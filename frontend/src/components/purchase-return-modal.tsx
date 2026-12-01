@@ -97,7 +97,7 @@ export function PurchaseReturnModal({
         .map((l: any) => ({ product_id: l.product_id, return_qty: l.qty }));
       if (payloadLines.length === 0) throw new Error("Enter a quantity to return");
       return await api.purchaseReturns.create({
-        purchase_invoice_id: invoice.id,
+        purchaseInvoiceId: invoice.id,
         reason: reason.trim(),
         warehouse: warehouse || null,
         notes: notes.trim() || null,
@@ -125,9 +125,7 @@ export function PurchaseReturnModal({
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-5 py-3">
           <div>
-            <h3 className="font-display text-lg">
-              Return goods · {invoice?.invoice_number}
-            </h3>
+            <h3 className="font-display text-lg">Return goods · {invoice?.invoice_number}</h3>
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
               Supplier {invoice?.supplier_name ?? "—"} · return creates a debit note
             </div>
@@ -168,8 +166,7 @@ export function PurchaseReturnModal({
                   <div className="mt-1 text-xs">
                     {willApply > 0 ? (
                       <>
-                        Applies{" "}
-                        <b className="num text-foreground">{fmtMoney(willApply)}</b> to this
+                        Applies <b className="num text-foreground">{fmtMoney(willApply)}</b> to this
                         invoice
                         {willBecomeCredit > 0 ? (
                           <>
@@ -237,9 +234,7 @@ export function PurchaseReturnModal({
                             disabled={l.eligible <= 0}
                             className="w-24 rounded-md border border-border bg-background px-2 py-1 text-right text-sm disabled:opacity-40"
                             value={qty[l.product_id] ?? ""}
-                            onChange={(e) =>
-                              setQty({ ...qty, [l.product_id]: e.target.value })
-                            }
+                            onChange={(e) => setQty({ ...qty, [l.product_id]: e.target.value })}
                             placeholder="0"
                           />
                         </td>

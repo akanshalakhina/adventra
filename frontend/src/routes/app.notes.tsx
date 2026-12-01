@@ -458,6 +458,7 @@ function NewNoteModal({
           id: i.id,
           invoice_number: i.invoiceNumber ?? i.invoice_number,
           amount: i.amount,
+          debtor_name: i.debtor?.name ?? i.debtorName ?? "",
         }))
         .reverse()
         .slice(0, 200);
@@ -515,8 +516,8 @@ function NewNoteModal({
         amount: totalAmt,
         reason: form.reason || null,
         counterparty: form.counterparty || null,
-        invoice_id: form.link_kind === "sale" && form.link_id ? form.link_id : null,
-        purchase_invoice_id: form.link_kind === "purchase" && form.link_id ? form.link_id : null,
+        invoiceId: form.link_kind === "sale" && form.link_id ? form.link_id : null,
+        purchaseInvoiceId: form.link_kind === "purchase" && form.link_id ? form.link_id : null,
         documents: docs,
         source: mode,
         line_items: cleanLines,
@@ -621,82 +622,82 @@ function NewNoteModal({
               </div>
               <div className="overflow-x-auto">
                 <table className="table-premium w-full text-xs">
-                <thead className="text-muted-foreground">
-                  <tr>
-                    <th className="text-left font-normal">Description</th>
-                    <th className="w-16 text-right font-normal">Qty</th>
-                    <th className="w-24 text-right font-normal">Rate</th>
-                    <th className="w-24 text-right font-normal">Total</th>
-                    <th className="w-6" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((l, idx) => (
-                    <tr key={idx}>
-                      <td className="py-1 pr-2">
-                        <input
-                          className={inputBase}
-                          placeholder="Description"
-                          value={l.description}
-                          onChange={(e) =>
-                            setLines(
-                              lines.map((x, i) =>
-                                i === idx ? { ...x, description: e.target.value } : x,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="py-1 pr-2">
-                        <input
-                          type="number"
-                          step="0.001"
-                          min="0"
-                          className="inp text-right"
-                          value={l.quantity}
-                          onChange={(e) =>
-                            setLines(
-                              lines.map((x, i) =>
-                                i === idx ? { ...x, quantity: Number(e.target.value) } : x,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="py-1 pr-2">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          className="inp text-right"
-                          value={l.unit_price}
-                          onChange={(e) =>
-                            setLines(
-                              lines.map((x, i) =>
-                                i === idx ? { ...x, unit_price: Number(e.target.value) } : x,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="py-1 pr-2 text-right num text-muted-foreground">
-                        {currencySym}
-                        {(Number(l.quantity || 0) * Number(l.unit_price || 0)).toFixed(2)}
-                      </td>
-                      <td className="py-1 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)
-                          }
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
+                  <thead className="text-muted-foreground">
+                    <tr>
+                      <th className="text-left font-normal">Description</th>
+                      <th className="w-16 text-right font-normal">Qty</th>
+                      <th className="w-24 text-right font-normal">Rate</th>
+                      <th className="w-24 text-right font-normal">Total</th>
+                      <th className="w-6" />
                     </tr>
-                  ))}
-                </tbody>
+                  </thead>
+                  <tbody>
+                    {lines.map((l, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1 pr-2">
+                          <input
+                            className={inputBase}
+                            placeholder="Description"
+                            value={l.description}
+                            onChange={(e) =>
+                              setLines(
+                                lines.map((x, i) =>
+                                  i === idx ? { ...x, description: e.target.value } : x,
+                                ),
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="py-1 pr-2">
+                          <input
+                            type="number"
+                            step="0.001"
+                            min="0"
+                            className="inp text-right"
+                            value={l.quantity}
+                            onChange={(e) =>
+                              setLines(
+                                lines.map((x, i) =>
+                                  i === idx ? { ...x, quantity: Number(e.target.value) } : x,
+                                ),
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="py-1 pr-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="inp text-right"
+                            value={l.unit_price}
+                            onChange={(e) =>
+                              setLines(
+                                lines.map((x, i) =>
+                                  i === idx ? { ...x, unit_price: Number(e.target.value) } : x,
+                                ),
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="py-1 pr-2 text-right num text-muted-foreground">
+                          {currencySym}
+                          {(Number(l.quantity || 0) * Number(l.unit_price || 0)).toFixed(2)}
+                        </td>
+                        <td className="py-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLines(lines.length > 1 ? lines.filter((_, i) => i !== idx) : lines)
+                            }
+                            className="text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
               <div className="ml-auto w-56 space-y-1 border-t border-border pt-2 text-xs">
@@ -779,7 +780,16 @@ function NewNoteModal({
             <L label={form.link_kind === "sale" ? "Sales invoice" : "Purchase invoice"}>
               <SearchableSelect
                 value={form.link_id}
-                onChange={(v) => setForm({ ...form, link_id: v })}
+                onChange={(v) => {
+                  const selected = linkOptions.find((o: any) => o.id === v);
+                  setForm({
+                    ...form,
+                    link_id: v,
+                    ...(form.link_kind === "sale" && selected
+                      ? { counterparty: (selected as any).debtor_name }
+                      : {}),
+                  });
+                }}
                 placeholder="Select…"
                 options={linkOptions.map((o: any) => ({
                   value: o.id,

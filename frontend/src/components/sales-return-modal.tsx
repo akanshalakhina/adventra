@@ -116,8 +116,8 @@ export function SalesReturnModal({
         note_date: now.toISOString().slice(0, 10),
         amount: total,
         reason: reason.trim(),
-        counterparty: invoice.debtor?.name ?? invoice.customer_contact ?? "—",
-        invoice_id: invoice.id,
+        counterparty: invoice.debtor?.name ?? "",
+        invoiceId: invoice.id,
         documents: [],
         source: "sales-return",
         line_items: payloadLines,
@@ -149,8 +149,7 @@ export function SalesReturnModal({
           <div>
             <h3 className="font-display text-lg">Return goods · {invoice?.invoice_number}</h3>
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              Customer {invoice?.debtor?.name ?? invoice?.customer_contact ?? "—"} · return creates
-              a credit note
+              Customer {invoice?.debtor?.name ?? "—"} · return creates a credit note
             </div>
           </div>
           <button onClick={onClose} aria-label="Close">
