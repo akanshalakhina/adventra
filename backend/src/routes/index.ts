@@ -10394,18 +10394,109 @@ router.post("/purchase-invoices/:id/apply-credit", authMiddleware, async (req, r
 });
 
 // ===================== CREDIT/DEBIT NOTES =====================
+type NotePartyCache = {
+  invoices: Map<string, any>;
+  purchases: Map<string, any>;
+  debtors: Map<string, any>;
+  suppliers: Map<string, any>;
+  vendors: Map<string, any>;
+};
+
+function newNotePartyCache(): NotePartyCache {
+  return {
+    invoices: new Map(),
+    purchases: new Map(),
+    debtors: new Map(),
+    suppliers: new Map(),
+    vendors: new Map(),
+  };
+}
+
+async function resolveNotePartyCompany(
+  note: {
+    invoiceId?: string | null;
+    purchaseInvoiceId?: string | null;
+    supplierId?: string | null;
+    counterparty?: string | null;
+  },
+  cache: NotePartyCache,
+): Promise<string | null> {
+  if (note.invoiceId) {
+    if (!cache.invoices.has(note.invoiceId)) {
+      cache.invoices.set(note.invoiceId, await Invoice.get(note.invoiceId).catch(() => null));
+    }
+    const inv: any = cache.invoices.get(note.invoiceId);
+    if (inv?.debtorId) {
+      if (!cache.debtors.has(inv.debtorId)) {
+        cache.debtors.set(inv.debtorId, await Debtor.get(inv.debtorId).catch(() => null));
+      }
+      const debtor: any = cache.debtors.get(inv.debtorId);
+      if (debtor?.name) return debtor.name;
+    }
+  }
+
+  const supplierId = note.supplierId;
+  if (supplierId) {
+    if (!cache.suppliers.has(supplierId)) {
+      cache.suppliers.set(supplierId, await Supplier.get(supplierId).catch(() => null));
+    }
+    const supplier: any = cache.suppliers.get(supplierId);
+    if (supplier?.companyName) return supplier.companyName;
+    if (!cache.vendors.has(supplierId)) {
+      cache.vendors.set(supplierId, await Vendor.get(supplierId).catch(() => null));
+    }
+    const vendor: any = cache.vendors.get(supplierId);
+    if (vendor?.name) return vendor.name;
+  }
+
+  if (note.purchaseInvoiceId) {
+    if (!cache.purchases.has(note.purchaseInvoiceId)) {
+      cache.purchases.set(
+        note.purchaseInvoiceId,
+        await PurchaseInvoice.get(note.purchaseInvoiceId).catch(() => null),
+      );
+    }
+    const pi: any = cache.purchases.get(note.purchaseInvoiceId);
+    if (pi?.vendorId) {
+      if (!cache.suppliers.has(pi.vendorId)) {
+        cache.suppliers.set(pi.vendorId, await Supplier.get(pi.vendorId).catch(() => null));
+      }
+      const supplier: any = cache.suppliers.get(pi.vendorId);
+      if (supplier?.companyName) return supplier.companyName;
+      if (!cache.vendors.has(pi.vendorId)) {
+        cache.vendors.set(pi.vendorId, await Vendor.get(pi.vendorId).catch(() => null));
+      }
+      const vendor: any = cache.vendors.get(pi.vendorId);
+      if (vendor?.name) return vendor.name;
+    }
+    if (pi?.supplierName) return pi.supplierName;
+  }
+
+  return note.counterparty || null;
+}
+
 router.get("/credit-debit-notes", authMiddleware, async (req, res) => {
   try {
-    res.json(await CDNote.list(effectiveListScope(req)));
+    const notes = await CDNote.list(effectiveListScope(req));
+    const cache = newNotePartyCache();
+    const enriched = await Promise.all(
+      notes.map(async (note) => ({
+        ...note,
+        counterparty: await resolveNotePartyCompany(note, cache),
+      })),
+    );
+    res.json(enriched);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 router.post("/credit-debit-notes", authMiddleware, async (req, res) => {
   try {
+    const body = req.body || {};
+    const counterparty = await resolveNotePartyCompany(body, newNotePartyCache());
     res
       .status(201)
-      .json(await CDNote.create({ ...req.body, clientId: req.user!.userId }));
+      .json(await CDNote.create({ ...body, counterparty, clientId: req.user!.userId }));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
