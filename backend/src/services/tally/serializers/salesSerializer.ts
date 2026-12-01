@@ -244,6 +244,14 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
     debtor?.pincode ||
     debtor?.billingAddresses?.[0]?.postalCode ||
     "";
+  const buyerRegistrationType =
+    buyerGstin && isValidGstin(buyerGstin)
+      ? debtor?.gstRegistrationType || "Regular"
+      : "Unregistered";
+  const buyerAddressLines = String(buyerAddress || "")
+    .split(/\r?\n/)
+    .map((line: string) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
   const consigneePostalCode =
     inv.consigneePostalCode ||
     debtorShippingAddress?.postalCode ||
@@ -286,15 +294,26 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
     tag("REFERENCE", inv.invoiceNumber),
     tag("NARRATION", `WhizUnik Ref: ${inv.invoiceNumber}${inv.goodsSalesOrderNumber ? ` | SO: ${inv.goodsSalesOrderNumber}` : ""}`),
     tag("PARTYLEDGERNAME", party || "UNKNOWN"),
+    tag("PARTYNAME", party || "UNKNOWN"),
     tag("BASICBUYERNAME", party || "UNKNOWN"),
     buyerGstin && isValidGstin(buyerGstin) ? tag("PARTYGSTIN", buyerGstin) : "",
+    tag("GSTREGISTRATIONTYPE", buyerRegistrationType),
     partyState ? tag("PLACEOFSUPPLY", partyState) : "",
+    buyerState ? tag("STATENAME", buyerState) : "",
+    tag("COUNTRYOFRESIDENCE", country),
+    buyerAddressLines.length
+      ? `<ADDRESS.LIST TYPE="String">${buyerAddressLines
+          .map((line) => tag("ADDRESS", line))
+          .join("")}</ADDRESS.LIST>`
+      : "",
     tag("BASICBASEPARTYNAME", party || "UNKNOWN"),
     buyerState ? tag("BASICBUYERSTATENAME", buyerState) : "",
     tag("BASICBUYERCOUNTRYNAME", country),
     buyerPostalCode ? tag("BASICBUYERPINCODE", buyerPostalCode) : "",
-    buyerAddress
-      ? list("BASICBUYERADDRESS", tag("BASICBUYERADDRESS", buyerAddress))
+    buyerAddressLines.length
+      ? `<BASICBUYERADDRESS.LIST TYPE="String">${buyerAddressLines
+          .map((line) => tag("BASICBUYERADDRESS", line))
+          .join("")}</BASICBUYERADDRESS.LIST>`
       : "",
     tag("CONSIGNEEMAILINGNAME", inv.consigneeName || party || "UNKNOWN"),
     consigneePlace ? tag("CONSIGNEEPLACE", consigneePlace) : "",
