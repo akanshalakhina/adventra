@@ -930,12 +930,12 @@ export async function listSelectable(
       if (want === "credit") {
         const invRef = n.invoiceId || n.sourceInvoiceId || n.appliedInvoiceId || n.marketplaceLinks?.invoiceRecordId || null;
         const source = invRef ? invoiceById.get(invRef) : null;
-        party = party || (source ? debtorById.get(source.debtorId)?.name : null) || source?.customerName || null;
+        party = (source ? debtorById.get(source.debtorId)?.name : null) || source?.customerName || n.counterparty || null;
       } else {
         const piRef = n.purchaseInvoiceId || n.sourcePurchaseInvoiceId || n.appliedInvoiceId || null;
         const source = piRef ? purchaseById.get(piRef) : null;
         const supplier = source ? supplierById.get(source.vendorId) || supplierById.get(source.billToSupplierId) : null;
-        party = party || supplier?.companyName || supplier?.name || source?.supplierName || null;
+        party = supplier?.companyName || supplier?.name || source?.supplierName || n.counterparty || null;
       }
       out.push({
         sourceId: n.id,
