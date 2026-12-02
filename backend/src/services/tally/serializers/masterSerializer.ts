@@ -1,4 +1,4 @@
-import { customerLedger, unitMaster, accountLedgerMaster, tag, list, num, qty, rate, esc, tallyDate } from "../xml.js";
+import { customerLedger, unitMaster, accountLedgerMaster, tag, list, num, qty, rate, esc, tallyDate, extractPincode } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { stateNameFromCode } from "../engine.js";
 import { STATE_CODES, stateNameFromGstin } from "../states.js";
@@ -33,6 +33,7 @@ export function serializeCustomerMaster(debtor: any, config: TallyConfig): strin
     debtor.postalCode ||
     debtor.pincode ||
     primaryBillingAddress?.postalCode ||
+    extractPincode(debtor.billingAddress, address) ||
     "";
   const addressLines = [address, [city, state, postal].filter(Boolean).join(", ")].filter(Boolean) as string[];
 
@@ -55,7 +56,7 @@ export function serializeSupplierMaster(supplier: any, config: TallyConfig, stat
   const address = supplier.addressLine || supplier.address || "";
   const city = supplier.city || "";
   const state = supplier.state || (supplier.stateCode && stateNameFromCode ? stateNameFromCode(supplier.stateCode) : null) || null;
-  const postal = supplier.postalCode || supplier.pincode || "";
+  const postal = supplier.postalCode || supplier.pincode || extractPincode(supplier.addressLine, address) || "";
   const addressLines = [address, [city, state, postal].filter(Boolean).join(", ")].filter(Boolean) as string[];
 
   return customerLedger({
@@ -106,28 +107,45 @@ export function serializeStockItemMaster(
     list(
       "GSTDETAILS",
       tag("APPLICABLEFROM", gstApplicableFrom) +
+        tag("CALCULATIONTYPE", "On Value") +
+        tag("HSNCODE", product.hsnCode || "") +
+        tag("HSN", product.hsnCode || "") +
         tag("TAXABILITY", "Taxable") +
         tag("SRCOFGSTDETAILS", "Specify Details Here") +
+        tag("ISREVERSECHARGEAPPLICABLE", "No") +
+        tag("ISNONGSTGOODS", "No") +
+        tag("GSTINELIGIBLEITC", "No") +
+        tag("TYPEOFSUPPLY", "Goods") +
         list(
           "STATEWISEDETAILS",
           "<STATENAME>Any</STATENAME>" +
             list(
               "RATEDETAILS",
-              tag("GSTRATEDUTYHEAD", "CGST") +
+              tag("GSTRATEDUTYHEAD", "Central Tax") +
                 tag("GSTRATEVALUATIONTYPE", "Based on Value") +
                 tag("GSTRATE", halfGstRate),
             ) +
             list(
               "RATEDETAILS",
-              tag("GSTRATEDUTYHEAD", "SGST/UTGST") +
+              tag("GSTRATEDUTYHEAD", "State Tax") +
                 tag("GSTRATEVALUATIONTYPE", "Based on Value") +
                 tag("GSTRATE", halfGstRate),
             ) +
             list(
               "RATEDETAILS",
-              tag("GSTRATEDUTYHEAD", "IGST") +
+              tag("GSTRATEDUTYHEAD", "Integrated Tax") +
                 tag("GSTRATEVALUATIONTYPE", "Based on Value") +
                 tag("GSTRATE", gstRate),
+            ) +
+            list(
+              "RATEDETAILS",
+              tag("GSTRATEDUTYHEAD", "Cess") +
+                "<GSTRATEVALUATIONTYPE>~[~ Not Applicable</GSTRATEVALUATIONTYPE>",
+            ) +
+            list(
+              "RATEDETAILS",
+              tag("GSTRATEDUTYHEAD", "State Cess") +
+                "<GSTRATEVALUATIONTYPE>~[~ Not Applicable</GSTRATEVALUATIONTYPE>",
             ),
         ),
     ),

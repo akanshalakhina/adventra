@@ -171,7 +171,7 @@ import FlipkartIntegration from "./flipkart-integration.js";
 import MyntraIntegration from "./myntra-integration.js";
 import { serializeReceiptVoucher } from "../services/tally/serializers/receiptSerializer.js";
 import { VoucherBuilder } from "../services/tally/engine.js";
-import { envelope, message, tallyDate } from "../services/tally/xml.js";
+import { envelope, message, tallyDate, extractPincode } from "../services/tally/xml.js";
 import MarketplaceChannels from "./marketplace-channels.js";
 import * as db from "../dynamodb.js";
 import * as AuditLog from "../models/audit-log.js";
@@ -7516,14 +7516,23 @@ async function buildTallyXml(inv: any): Promise<{ xml: string; number: string }>
   const buyerGstin = String(inv.buyerGstin || debtor?.gstin || "").trim().toUpperCase();
   const buyerState = inv.buyerState || debtor?.state || debtor?.billingAddresses?.[0]?.state || "";
   const buyerAddress = inv.billingAddress || debtor?.billingAddress || debtor?.billingAddresses?.[0]?.address || "";
-  const buyerPostalCode = inv.buyerPostalCode || debtor?.postalCode || debtor?.billingAddresses?.[0]?.postalCode || "";
+  const buyerPostalCode =
+    inv.buyerPostalCode ||
+    debtor?.postalCode ||
+    debtor?.billingAddresses?.[0]?.postalCode ||
+    extractPincode(buyerAddress, debtor?.billingAddress) ||
+    "";
   const country = debtor?.country || "India";
 
   const consigneeGstin = String(inv.consigneeGstin || buyerGstin).trim().toUpperCase();
   const consigneeState = inv.consigneeState || debtorShippingAddress?.state || buyerState || "";
   const consigneePlace = inv.consigneePlace || inv.consigneeCity || debtorShippingAddress?.city || inv.deliveryCity || debtor?.city || "";
   const consigneeAddress = inv.consigneeAddress || inv.deliveryAddress || debtorShippingAddress?.address || debtor?.shippingAddress || buyerAddress;
-  const consigneePostalCode = inv.consigneePostalCode || debtorShippingAddress?.postalCode || buyerPostalCode;
+  const consigneePostalCode =
+    inv.consigneePostalCode ||
+    debtorShippingAddress?.postalCode ||
+    extractPincode(consigneeAddress) ||
+    buyerPostalCode;
 
   const lines: any[] = Array.isArray(inv.lines) ? inv.lines : [];
   let inventoryEntries = "";

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { esc, tallyDate, envelope, message, validateXml1 } from "../tally/xml.js";
+import { esc, tallyDate, envelope, message, validateXml1, extractPincode } from "../tally/xml.js";
 import {
   serializeCustomerMaster,
   serializeSupplierMaster,
@@ -83,6 +83,12 @@ describe("Tally XML Primitives & Escaping", () => {
   it("removes XML-invalid control characters and control references", () => {
     expect(esc("&#4; Any")).toBe("Any");
     expect(esc("Name\u0004")).toBe("Name");
+  });
+
+  it("extracts inline Indian PIN codes from address text", () => {
+    expect(extractPincode("DELHI CANTT 110011, New Delhi, Delhi, 110011")).toBe("110011");
+    expect(extractPincode("", null, "Sector 17, 160017")).toBe("160017");
+    expect(extractPincode("No pin here 12345")).toBe("");
   });
 
   it("rejects XML with empty stock item names", () => {
@@ -176,13 +182,14 @@ describe("Master Serializers", () => {
     expect(xml).toContain("<OPENINGVALUE>-50000.00</OPENINGVALUE>");
     expect(xml).toContain("<OPENINGRATE>500.0000/pair</OPENINGRATE>");
     expect(xml).toContain("<HSNCODE>40151900</HSNCODE>");
-    // Check GST rates breakdown
-    expect(xml).toContain("<GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>");
+    // GST rate heads must use Tally's Central/State/Integrated Tax names for stock items
+    expect(xml).toContain("<GSTRATEDUTYHEAD>Central Tax</GSTRATEDUTYHEAD>");
     expect(xml).toContain("<GSTRATE>9</GSTRATE>");
-    expect(xml).toContain("<GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>");
+    expect(xml).toContain("<GSTRATEDUTYHEAD>State Tax</GSTRATEDUTYHEAD>");
     expect(xml).toContain("<GSTRATE>9</GSTRATE>");
-    expect(xml).toContain("<GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>");
+    expect(xml).toContain("<GSTRATEDUTYHEAD>Integrated Tax</GSTRATEDUTYHEAD>");
     expect(xml).toContain("<GSTRATE>18</GSTRATE>");
+    expect(xml).not.toContain("<GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>");
     expect(xml).toContain("<ISBATCHWISEON>No</ISBATCHWISEON>");
     expect(xml).not.toContain("<BATCHALLOCATIONS.LIST>");
     expect(xml).toContain("<APPLICABLEFROM>20260401</APPLICABLEFROM>");
@@ -361,6 +368,40 @@ describe("Voucher Serializers", () => {
     expect(res.xml).toContain("<LEDGERNAME>IGST Output</LEDGERNAME>");
     expect(res.xml).not.toContain("<LEDGERNAME>CGST Output</LEDGERNAME>");
     expect(res.xml).not.toContain("<LEDGERNAME>SGST Output</LEDGERNAME>");
+  });
+
+  it("derives buyer and consignee PIN codes from address text when no structured PIN is set", () => {
+    const debtor = {
+      id: "buyer-inline-pin",
+      name: "Standard Army Store",
+      state: "Delhi",
+      gstin: "07AARSF2496K1ZE",
+      billingAddress: "DELHI CANTT 110011, New Delhi, Delhi, 110011",
+      shippingAddresses: [
+        { address: "DELHI CANTT 110011, New Delhi, Delhi, 110011", state: "Delhi" },
+      ],
+    };
+    const invoice = {
+      id: "inv-inline-pin",
+      invoiceNumber: "ADV-PIN-001",
+      issueDate: "2026-10-01",
+      debtorId: debtor.id,
+      buyerState: "Delhi",
+      placeOfSupply: "Delhi",
+      consigneeState: "Delhi",
+      grandTotal: 100,
+      lines: [
+        { productId: "p1", quantity: 1, unitPrice: 100, gstRate: 5, unit: "pics" },
+      ],
+    };
+    const res = serializeSalesVoucher(invoice, {
+      ...sharedCtx,
+      debtorsById: new Map([[debtor.id, debtor]]),
+    });
+
+    expect(res.errors).toHaveLength(0);
+    expect(res.xml).toContain("<BASICBUYERPINCODE>110011</BASICBUYERPINCODE>");
+    expect(res.xml).toContain("<CONSIGNEEPINCODE>110011</CONSIGNEEPINCODE>");
   });
 
   it("rejects conflicting explicit place-of-supply and consignee states", () => {

@@ -1,4 +1,4 @@
-import { list, tag, num, tallyDate, esc } from "../xml.js";
+import { list, tag, num, tallyDate, esc, extractPincode } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 
@@ -165,7 +165,11 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
   const body = b.finish(config.mappings.roundOffLedger, `Purchase ${pi.invoiceNumber}`, { errors, warnings });
   const supplierAddress = pi.billToAddress || supplier?.addressLine || null;
   const supplierGstin = String(pi.supplierGstin || supplier?.gstin || "").trim().toUpperCase();
-  const supplierPostalCode = pi.supplierPostalCode || supplier?.postalCode || "";
+  const supplierPostalCode =
+    pi.supplierPostalCode ||
+    supplier?.postalCode ||
+    extractPincode(pi.billToAddress, supplier?.addressLine) ||
+    "";
   const supplierCountry = supplier?.country || "India";
 
   const parts = [

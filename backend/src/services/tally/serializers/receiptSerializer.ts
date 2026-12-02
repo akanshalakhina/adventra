@@ -1,4 +1,4 @@
-import { list, tag, tallyDate } from "../xml.js";
+import { list, tag, tallyDate, extractPincode } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 
@@ -24,7 +24,14 @@ export function serializeReceiptVoucher(receipt: any, ctx: ReceiptBuildContext, 
   const amount = round2(Number(receipt.amount) || 0);
   const buyerGstin = String(receipt.buyerGstin || inv?.buyerGstin || debtor?.gstin || "").trim().toUpperCase();
   const buyerState = receipt.buyerState || inv?.buyerState || debtor?.state || "";
-  const buyerPostalCode = receipt.buyerPostalCode || inv?.buyerPostalCode || debtor?.postalCode || "";
+  const buyerPostalCode =
+    receipt.buyerPostalCode ||
+    inv?.buyerPostalCode ||
+    debtor?.postalCode ||
+    debtor?.pincode ||
+    debtor?.billingAddresses?.[0]?.postalCode ||
+    extractPincode(receipt.billingAddress, inv?.billingAddress, debtor?.billingAddress) ||
+    "";
   const buyerAddress = receipt.billingAddress || inv?.billingAddress || debtor?.billingAddress || debtor?.billingAddresses?.[0]?.address || "";
   const country = debtor?.country || "India";
 

@@ -239,9 +239,9 @@ function gstRateFromBlock(block: string): number | null {
   for (const detail of details) {
     const head = (extractTag(detail, "GSTRATEDUTYHEAD") || "").toUpperCase();
     const rate = toNumber(extractTag(detail, "GSTRATE"));
-    if (head.includes("IGST")) igst = Math.max(igst, rate);
-    else if (head.includes("CGST")) cgst = Math.max(cgst, rate);
-    else if (head.includes("SGST") || head.includes("UTGST")) sgst = Math.max(sgst, rate);
+    if (head.includes("IGST") || head.includes("INTEGRATED TAX")) igst = Math.max(igst, rate);
+    else if (head.includes("CGST") || head.includes("CENTRAL TAX")) cgst = Math.max(cgst, rate);
+    else if (head.includes("SGST") || head.includes("UTGST") || head.includes("STATE TAX")) sgst = Math.max(sgst, rate);
   }
   if (igst > 0) return round2(igst);
   if (cgst > 0 || sgst > 0) return round2(cgst + sgst);

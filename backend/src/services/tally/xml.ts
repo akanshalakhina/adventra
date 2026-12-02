@@ -18,6 +18,20 @@ export function esc(value: unknown): string {
     .replace(/'/g, "&apos;");
 }
 
+/**
+ * Returns the first valid 6-digit Indian PIN found in the provided values.
+ * Used as a fallback when a structured postal-code field is blank but the
+ * PIN was typed inline in the address line (e.g. "DELHI CANTT 110011").
+ */
+export function extractPincode(...values: unknown[]): string {
+  for (const value of values) {
+    if (value === null || value === undefined) continue;
+    const match = String(value).match(/(?:^|[^0-9])([1-9][0-9]{5})(?![0-9])/);
+    if (match) return match[1];
+  }
+  return "";
+}
+
 /** YYYY-MM-DD (or ISO) -> YYYYMMDD. Falls back to today. */
 export function tallyDate(input: string | null | undefined): string {
   if (!input) return "00000000";

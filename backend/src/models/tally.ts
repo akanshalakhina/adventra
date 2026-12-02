@@ -137,7 +137,6 @@ const UT_STATES = [
   "andaman and nicobar islands",
   "chandigarh",
   "dadra and nagar haveli and daman and diu",
-  "delhi",
   "jammu and kashmir",
   "ladakh",
   "lakshadweep",

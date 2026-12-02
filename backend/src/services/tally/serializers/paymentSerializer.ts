@@ -1,4 +1,4 @@
-import { list, tag, tallyDate } from "../xml.js";
+import { list, tag, tallyDate, extractPincode } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 
@@ -23,7 +23,11 @@ export function serializePaymentVoucher(pi: any, ctx: PaymentBuildContext) {
   const amount = round2(Number(pi.amountPaid) || 0);
   const supplierGstin = String(pi.supplierGstin || supplier?.gstin || "").trim().toUpperCase();
   const supplierState = supplier?.state || "";
-  const supplierPostalCode = pi.supplierPostalCode || supplier?.postalCode || "";
+  const supplierPostalCode =
+    pi.supplierPostalCode ||
+    supplier?.postalCode ||
+    extractPincode(pi.billToAddress, supplier?.addressLine) ||
+    "";
   const supplierAddress = pi.billToAddress || supplier?.addressLine || null;
   const supplierCountry = supplier?.country || "India";
 

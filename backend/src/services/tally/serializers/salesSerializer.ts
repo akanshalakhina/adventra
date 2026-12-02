@@ -1,4 +1,4 @@
-import { ledgerEntry, inventoryEntry, list, tag, num, tallyDate, esc } from "../xml.js";
+import { ledgerEntry, inventoryEntry, list, tag, num, tallyDate, esc, extractPincode } from "../xml.js";
 import { type TallyConfig } from "../../../models/tally.js";
 import { round2 } from "../../../lib/gst.js";
 import { isValidGstin, stateNameFromGstin } from "../states.js";
@@ -243,6 +243,7 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
     debtor?.postalCode ||
     debtor?.pincode ||
     debtor?.billingAddresses?.[0]?.postalCode ||
+    extractPincode(buyerAddress, debtor?.billingAddress) ||
     "";
   const buyerRegistrationType =
     buyerGstin && isValidGstin(buyerGstin)
@@ -255,6 +256,7 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
   const consigneePostalCode =
     inv.consigneePostalCode ||
     debtorShippingAddress?.postalCode ||
+    extractPincode(consigneeAddress) ||
     buyerPostalCode;
   const consigneeGstin = String(inv.consigneeGstin || buyerGstin).trim().toUpperCase();
   if (consigneeGstin && !isValidGstin(consigneeGstin)) {
