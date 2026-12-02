@@ -144,9 +144,34 @@ export async function update(id: string, updates: Partial<MarketplaceAmazonRetur
   }) as Promise<MarketplaceAmazonReturn | null>;
 }
 
+/**
+ * Every return a client has, keyed by Amazon Order ID, read once across all pages
+ * (newest first, so the newest return for an order wins, as before).
+ *
+ * The sync builds this once per run and looks each order up in it, instead of
+ * reading the client's newest 500 returns again for every order.
+ */
+export async function mapByAmazonOrderId(clientId: string): Promise<Map<string, MarketplaceAmazonReturn>> {
+  const byOrder = new Map<string, MarketplaceAmazonReturn>();
+  let startKey: Record<string, any> | undefined;
+  do {
+    const { items, lastKey } = await db.queryByGSI1(clientId, {
+      entityType: "MarketplaceAmazonReturn",
+      limit: 1000,
+      reverse: true,
+      exclusiveStartKey: startKey,
+    });
+    for (const r of items as MarketplaceAmazonReturn[]) {
+      if (!byOrder.has(r.amazonOrderId)) byOrder.set(r.amazonOrderId, r);
+    }
+    startKey = lastKey;
+  } while (startKey);
+  return byOrder;
+}
+
+/** Finds a return by Amazon Order ID across ALL of the client's returns (not just the newest 500). */
 export async function findByAmazonOrderId(clientId: string, amazonOrderId: string): Promise<MarketplaceAmazonReturn | null> {
-  const items = await list(clientId);
-  return items.find((r) => r.amazonOrderId === amazonOrderId) || null;
+  return (await mapByAmazonOrderId(clientId)).get(amazonOrderId) ?? null;
 }
 
 export async function updateStatus(id: string, status: string) {

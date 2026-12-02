@@ -27,6 +27,7 @@ import * as InventoryModel from "../models/marketplace-amazon-inventory.js";
 import * as ListingModel from "../models/marketplace-amazon-listing.js";
 import * as OrderModel from "../models/marketplace-amazon-order.js";
 import * as ReturnModel from "../models/marketplace-amazon-return.js";
+import { amazonClientId } from "../lib/amazon-client.js";
 
 
 const router = Router();
@@ -45,7 +46,7 @@ const router = Router();
  */
 router.post("/amazon/orders/import", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const order = await AmazonOrderImportService.importOrder({
@@ -95,7 +96,7 @@ router.post("/amazon/orders/import", authMiddleware, async (req: Request, res: R
  */
 router.get("/amazon/orders", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     // @ts-ignore
     const orders = await AmazonOrderImportService.list(clientId);
     res.json(orders);
@@ -110,7 +111,7 @@ router.get("/amazon/orders", authMiddleware, async (req: Request, res: Response)
  */
 router.get("/amazon/orders/:amazonOrderId", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     // @ts-ignore
     const order = await AmazonOrderImportService.get(req.params.amazonOrderId);
     if (!order) return res.status(404).json({ error: "Amazon order not found" });
@@ -126,7 +127,7 @@ router.get("/amazon/orders/:amazonOrderId", authMiddleware, async (req: Request,
  */
 router.put("/amazon/orders/:amazonOrderId/status", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const { amazonOrderStatus, invoiceStatus } = req.body || {};
     // @ts-ignore
     const result = await AmazonOrderImportService.updateStatus(
@@ -149,7 +150,7 @@ router.put("/amazon/orders/:amazonOrderId/status", authMiddleware, async (req: R
  */
 router.get("/amazon/sku-mappings", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const mappings = await AmazonSkuMappingService.getMappings(clientId);
     res.json(mappings);
   } catch (err: any) {
@@ -163,7 +164,7 @@ router.get("/amazon/sku-mappings", authMiddleware, async (req: Request, res: Res
  */
 router.post("/amazon/sku-mappings", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const mapping = await AmazonSkuMappingService.createMapping({
@@ -200,7 +201,7 @@ router.post("/amazon/sku-mappings", authMiddleware, async (req: Request, res: Re
  */
 router.get("/amazon/sku-mappings/validate/:amazonSku", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const result = await AmazonSkuMappingService.validateSku(clientId, req.params.amazonSku);
     res.json(result);
   } catch (err: any) {
@@ -214,7 +215,7 @@ router.get("/amazon/sku-mappings/validate/:amazonSku", authMiddleware, async (re
  */
 router.get("/amazon/sku-mappings/unmapped", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const amazonSkus = (req.query.skus as string || "").split(",").filter((s: string) => s.trim());
     const result = await AmazonSkuMappingService.getUnmappedSkus(clientId, amazonSkus);
     res.json(result);
@@ -231,7 +232,7 @@ router.get("/amazon/sku-mappings/unmapped", authMiddleware, async (req: Request,
  */
 router.get("/amazon/invoices", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     res.json(await listInvoices(clientId));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -244,7 +245,7 @@ router.get("/amazon/invoices", authMiddleware, async (req: Request, res: Respons
  */
 router.get("/amazon/invoices/by-order/:amazonOrderId", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const all = await listInvoices(clientId);
     const matches = all.filter((i) => i.amazonOrderId === req.params.amazonOrderId);
     res.json({ success: true, invoices: matches });
@@ -259,7 +260,7 @@ router.get("/amazon/invoices/by-order/:amazonOrderId", authMiddleware, async (re
  */
 router.post("/amazon/invoices", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const invoice = await AmazonInvoiceService.createInvoiceRecord({
@@ -293,7 +294,7 @@ router.post("/amazon/invoices", authMiddleware, async (req: Request, res: Respon
  */
 router.put("/amazon/invoices/status", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const { amazonOrderId, status } = req.body || {};
 
     const result = await AmazonInvoiceService.updateInvoiceStatus(amazonOrderId, status);
@@ -315,7 +316,7 @@ router.put("/amazon/invoices/status", authMiddleware, async (req: Request, res: 
  */
 router.put("/amazon/invoices/mark-received", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const { amazonOrderId, invoiceNumber, invoiceIssueDate } = req.body || {};
 
     const result = await AmazonInvoiceService.markInvoiceReceived(amazonOrderId, invoiceNumber, invoiceIssueDate);
@@ -337,7 +338,7 @@ router.put("/amazon/invoices/mark-received", authMiddleware, async (req: Request
  */
 router.get("/amazon/shipments", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     res.json(await listShipments(clientId));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -350,7 +351,7 @@ router.get("/amazon/shipments", authMiddleware, async (req: Request, res: Respon
  */
 router.post("/amazon/fulfilment/create-task", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const task = await AmazonFulfilmentService.createWarehouseTask({
@@ -383,7 +384,7 @@ router.post("/amazon/fulfilment/create-task", authMiddleware, async (req: Reques
  */
 router.put("/amazon/fulfilment/dispatch", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const task = await AmazonFulfilmentService.updateDispatch({
@@ -412,7 +413,7 @@ router.put("/amazon/fulfilment/dispatch", authMiddleware, async (req: Request, r
  */
 router.get("/amazon/returns", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const returns = await AmazonReturnService.listReturns(clientId);
     res.json({ success: true, returns });
   } catch (err: any) {
@@ -429,7 +430,7 @@ router.get("/amazon/returns", authMiddleware, async (req: Request, res: Response
  */
 router.post("/amazon/returns", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const ret = await AmazonReturnService.createReturn({
@@ -482,7 +483,7 @@ router.put("/amazon/returns/:returnId/status", authMiddleware, async (req: Reque
  */
 router.put("/amazon/returns/finalize", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const result = await AmazonReturnService.finalizeReturn(data.returnId, {
@@ -511,7 +512,7 @@ router.put("/amazon/returns/finalize", authMiddleware, async (req: Request, res:
  */
 router.get("/amazon/refunds", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     res.json(await listRefunds(clientId));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -524,7 +525,7 @@ router.get("/amazon/refunds", authMiddleware, async (req: Request, res: Response
  */
 router.post("/amazon/refunds", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const refund = await AmazonRefundService.createRefund({
@@ -576,7 +577,7 @@ router.put("/amazon/refunds/:refundId/status", authMiddleware, async (req: Reque
  */
 router.get("/amazon/refunds/order/:amazonOrderId", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const result = await AmazonRefundService.getRefundByOrder(req.params.amazonOrderId, clientId);
     res.json(result);
   } catch (err: any) {
@@ -590,7 +591,7 @@ router.get("/amazon/refunds/order/:amazonOrderId", authMiddleware, async (req: R
  */
 router.put("/amazon/refunds/check-existence", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const { amazonOrderId } = req.body || {};
 
     const result = await AmazonRefundService.checkExistingRefund(amazonOrderId, clientId);
@@ -608,7 +609,7 @@ router.put("/amazon/refunds/check-existence", authMiddleware, async (req: Reques
  */
 router.get("/amazon/settlements", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     res.json(await listSettlements(clientId));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -621,7 +622,7 @@ router.get("/amazon/settlements", authMiddleware, async (req: Request, res: Resp
  */
 router.post("/amazon/settlements", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const data = req.body || {};
 
     const settlement = await AmazonSettlementService.createSettlement({
@@ -691,7 +692,7 @@ router.put("/amazon/settlements/reconcile/:settlementId", authMiddleware, async 
  */
 router.get("/amazon/settlements/summary", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const summary = await AmazonSettlementService.getSettlementSummary(clientId);
     res.json(summary);
   } catch (err: any) {
@@ -707,7 +708,7 @@ router.get("/amazon/settlements/summary", authMiddleware, async (req: Request, r
  */
 router.get("/amazon/exceptions", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const exceptions = await list(clientId);
     res.json(exceptions);
   } catch (err: any) {
@@ -721,7 +722,7 @@ router.get("/amazon/exceptions", authMiddleware, async (req: Request, res: Respo
  */
 router.get("/amazon/exceptions/open", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const exceptions = await findOpenExceptions(clientId);
     res.json(exceptions);
   } catch (err: any) {
@@ -735,7 +736,7 @@ router.get("/amazon/exceptions/open", authMiddleware, async (req: Request, res: 
  */
 router.get("/amazon/exceptions/reason/:reason", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const reason = req.params.reason as ExceptionReason;
     const exceptions = await findByReason(clientId, reason);
     res.json(exceptions);
@@ -796,7 +797,7 @@ router.put("/amazon/exceptions/:exceptionId/retry", authMiddleware, async (req: 
  */
 router.get("/amazon/sync-logs", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     // Return exception records as sync logs for now
     const exceptions = await list(clientId);
     res.json(exceptions);
@@ -815,7 +816,7 @@ router.get("/amazon/sync-logs", authMiddleware, async (req: Request, res: Respon
  */
 router.post("/amazon/sync", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const { module, traceId: clientTraceId } = req.body || {};
     const traceId = clientTraceId || generateTraceId();
 
@@ -852,7 +853,7 @@ router.post("/amazon/sync", authMiddleware, async (req: Request, res: Response) 
  */
 router.get("/amazon/diagnostics", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const roles = (req as any).user?.roles ?? [];
 
     // Restrict diagnostics to admin-like roles.
@@ -955,7 +956,7 @@ router.get("/amazon/diagnostics", authMiddleware, async (req: Request, res: Resp
  */
 router.get("/amazon/sp-api/diagnostics", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const roles = (req as any).user?.roles ?? [];
 
     const isAdmin = roles.includes("factor_admin") || roles.includes("super_admin") || roles.includes("admin");
@@ -1135,7 +1136,7 @@ router.get("/amazon/sp-api/diagnostics", authMiddleware, async (req: Request, re
  */
 router.get("/amazon/application-status", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
 
     const appState = amazonApplicationStatus.getApplicationState();
     const mv = validateMarketplaceConfig();
@@ -1331,7 +1332,7 @@ function sStatus(snapshot: any[], module: string): { status: string } | null {
  */
 router.get("/amazon/sync-status", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const snapshot = await amazonSync.statusSnapshot(clientId);
     res.json({ success: true, syncStatus: snapshot });
   } catch (err: any) {
@@ -1347,7 +1348,7 @@ router.get("/amazon/sync-status", authMiddleware, async (req: Request, res: Resp
  */
 router.get("/amazon/inventory", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const limit = Number(req.query.limit || 100);
     const startKey = req.query.startKey ? JSON.parse(String(req.query.startKey)) : undefined;
     const { items, lastKey } = await InventoryModel.list(clientId, { limit, exclusiveStartKey: startKey });
@@ -1363,7 +1364,7 @@ router.get("/amazon/inventory", authMiddleware, async (req: Request, res: Respon
  */
 router.get("/amazon/inventory/aggregate", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const agg = await InventoryModel.aggregate(clientId);
     res.json({ success: true, ...agg });
   } catch (err: any) {
@@ -1379,7 +1380,7 @@ router.get("/amazon/inventory/aggregate", authMiddleware, async (req: Request, r
  */
 router.get("/amazon/listings", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const limit = Number(req.query.limit || 100);
     const startKey = req.query.startKey ? JSON.parse(String(req.query.startKey)) : undefined;
     const { items, lastKey } = await ListingModel.list(clientId, { limit, exclusiveStartKey: startKey });
@@ -1395,7 +1396,7 @@ router.get("/amazon/listings", authMiddleware, async (req: Request, res: Respons
  */
 router.get("/amazon/listings/aggregate", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const agg = await ListingModel.aggregate(clientId);
     res.json({ success: true, ...agg });
   } catch (err: any) {
@@ -1411,7 +1412,7 @@ router.get("/amazon/listings/aggregate", authMiddleware, async (req: Request, re
  */
 router.get("/amazon/orders/:amazonOrderId/items", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const clientId = (req as any).user.userId;
+    const clientId = amazonClientId(req);
     const order = await OrderModel.findByAmazonOrderId(clientId, req.params.amazonOrderId);
     if (!order) return res.status(404).json({ success: false, error: "Order not found" });
     const items = await db.queryByPk(`MARKETPLACE_AMAZON_ORDER_ITEM#${req.params.amazonOrderId}`, { limit: 200 });
