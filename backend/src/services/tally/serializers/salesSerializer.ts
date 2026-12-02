@@ -317,6 +317,7 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
     buyerState ? tag("BASICBUYERSTATENAME", buyerState) : "",
     tag("BASICBUYERCOUNTRYNAME", country),
     buyerPostalCode ? tag("BASICBUYERPINCODE", buyerPostalCode) : "",
+    buyerPostalCode ? tag("PARTYPINCODE", buyerPostalCode) : "",
     buyerAddressLines.length
       ? `<BASICBUYERADDRESS.LIST TYPE="String">${buyerAddressLines
           .map((line) => tag("BASICBUYERADDRESS", line))
