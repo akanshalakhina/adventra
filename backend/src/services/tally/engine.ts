@@ -321,12 +321,12 @@ export function gstHeadNames(
   ];
 }
 
-export function splitAcrossHeads(total: number, heads: { head: string; ledger: string }[]) {
-  if (heads.length === 1) return [{ ...heads[0], amount: round2(total) }];
+export function splitAcrossHeads<T extends { head: string; ledger: string }>(total: number, heads: T[]) {
+  if (heads.length === 1) return [{ ...heads[0], amount: round2(total) } as T & { amount: number }];
   const first = round2(total / 2);
   return [
-    { ...heads[0], amount: first },
-    { ...heads[1], amount: round2(total - first) },
+    { ...heads[0], amount: first } as T & { amount: number },
+    { ...heads[1], amount: round2(total - first) } as T & { amount: number },
   ];
 }
 

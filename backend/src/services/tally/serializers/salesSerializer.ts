@@ -12,7 +12,7 @@ export interface SalesBuildContext {
   normState: (s: string | null | undefined) => string;
   isUnionTerritory: (s: string | null | undefined) => boolean;
   gstHeadNames: (config: TallyConfig, intra: boolean, ut: boolean, direction: "output" | "input", rateValue?: number) => { head: string; ledger: string; rate?: number }[];
-  splitAcrossHeads: (total: number, heads: { head: string; ledger: string }[]) => { head: string; ledger: string; amount: number }[];
+  splitAcrossHeads: <T extends { head: string; ledger: string }>(total: number, heads: T[]) => (T & { amount: number })[];
   invoiceLineAmount: (line: any) => number;
   detectLineMode: (lines: any[], doc: any) => "inclusive" | "exclusive";
   splitLine: (amount: number, rate: number, mode: "inclusive" | "exclusive") => { taxableValue: number; gstAmount: number; total: number };
