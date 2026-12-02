@@ -301,21 +301,23 @@ export function gstHeadNames(
   intra: boolean,
   ut: boolean,
   direction: "output" | "input",
-): { head: string; ledger: string }[] {
+  rateValue?: number,
+): { head: string; ledger: string; rate?: number }[] {
   const m = config.mappings;
   const prefix = direction === "output" ? "Output" : "Input";
   const pick = (k: "cgst" | "sgst" | "utgst" | "igst") =>
     (m[`${k}${prefix}Ledger` as keyof typeof m] as string) || "";
-  if (!intra) return [{ head: "IGST", ledger: pick("igst") }];
+  if (!intra) return [{ head: "IGST", ledger: pick("igst"), rate: rateValue }];
+  const componentRate = rateValue !== undefined ? rateValue / 2 : undefined;
   if (ut) {
     return [
-      { head: "CGST", ledger: pick("cgst") },
-      { head: "SGST/UTGST", ledger: pick("utgst") || pick("sgst") },
+      { head: "CGST", ledger: pick("cgst"), rate: componentRate },
+      { head: "SGST/UTGST", ledger: pick("utgst") || pick("sgst"), rate: componentRate },
     ];
   }
   return [
-    { head: "CGST", ledger: pick("cgst") },
-    { head: "SGST/UTGST", ledger: pick("sgst") },
+    { head: "CGST", ledger: pick("cgst"), rate: componentRate },
+    { head: "SGST/UTGST", ledger: pick("sgst"), rate: componentRate },
   ];
 }
 

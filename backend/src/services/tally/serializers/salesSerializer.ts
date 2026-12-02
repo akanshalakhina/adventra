@@ -11,7 +11,7 @@ export interface SalesBuildContext {
   stateNameFromCode: (code: string | null | undefined) => string | null;
   normState: (s: string | null | undefined) => string;
   isUnionTerritory: (s: string | null | undefined) => boolean;
-  gstHeadNames: (config: TallyConfig, intra: boolean, ut: boolean, direction: "output" | "input") => { head: string; ledger: string }[];
+  gstHeadNames: (config: TallyConfig, intra: boolean, ut: boolean, direction: "output" | "input", rateValue?: number) => { head: string; ledger: string; rate?: number }[];
   splitAcrossHeads: (total: number, heads: { head: string; ledger: string }[]) => { head: string; ledger: string; amount: number }[];
   invoiceLineAmount: (line: any) => number;
   detectLineMode: (lines: any[], doc: any) => "inclusive" | "exclusive";
@@ -48,7 +48,6 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
   const partyState = ctx.partyStateForInvoice(inv);
   const intra = ctx.normState(partyState) === ctx.normState(config.homeState) || !partyState;
   const ut = ctx.isUnionTerritory(config.homeState);
-  const heads = ctx.gstHeadNames(config, intra, ut, "output");
 
   if (!party) errors.push("Customer ledger name is missing (debtor not found).");
   if (!debtor && inv.debtorId) errors.push("Referenced master missing — customer ledger.");
@@ -185,6 +184,7 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
   // GST output entries
   for (const [rateValue, bucket] of byRate) {
     if (bucket.gst <= 0) continue;
+    const heads = ctx.gstHeadNames(config, intra, ut, "output", rateValue);
     for (const head of ctx.splitAcrossHeads(bucket.gst, heads)) {
       if (!head.ledger) {
         errors.push(`No ${head.head} output ledger is configured.`);
@@ -196,7 +196,7 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
         positive: false,
         vatExpAmount: true,
         extra:
-          list("RATEOFINVOICETAX", tag("RATEOFINVOICETAX", num(rateValue, 2).replace(/\.00$/, ""))) +
+          list("RATEOFINVOICETAX", tag("RATEOFINVOICETAX", num(head.rate ?? rateValue, 2).replace(/\.00$/, ""))) +
           tag("ROUNDTYPE", "Normal Rounding") +
           tag("ROUNDLIMIT", "1"),
       });

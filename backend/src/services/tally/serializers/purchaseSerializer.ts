@@ -9,7 +9,7 @@ export interface PurchaseBuildContext {
   partyStateForPurchase: (pi: any) => string | null;
   normState: (s: string | null | undefined) => string;
   isUnionTerritory: (s: string | null | undefined) => boolean;
-  gstHeadNames: (config: TallyConfig, intra: boolean, ut: boolean, direction: "output" | "input") => { head: string; ledger: string }[];
+  gstHeadNames: (config: TallyConfig, intra: boolean, ut: boolean, direction: "output" | "input", rateValue?: number) => { head: string; ledger: string; rate?: number }[];
   splitAcrossHeads: (total: number, heads: { head: string; ledger: string }[]) => { head: string; ledger: string; amount: number }[];
   invoiceLineAmount: (line: any) => number;
   detectLineMode: (lines: any[], doc: any) => "inclusive" | "exclusive";
@@ -34,7 +34,6 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
   const supplierState = ctx.partyStateForPurchase(pi);
   const intra = ctx.normState(supplierState) === ctx.normState(config.homeState) || !supplierState;
   const ut = ctx.isUnionTerritory(config.homeState);
-  const heads = ctx.gstHeadNames(config, intra, ut, "input");
 
   if (!party) errors.push("Supplier ledger name is missing (vendor not found).");
   if (!supplier && (pi.vendorId || pi.billToSupplierId)) {
@@ -139,6 +138,7 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
   // GST input entries (negative amount, deemed positive)
   for (const [rateValue, bucket] of byRate) {
     if (bucket.gst <= 0) continue;
+    const heads = ctx.gstHeadNames(config, intra, ut, "input", rateValue);
     for (const head of ctx.splitAcrossHeads(bucket.gst, heads)) {
       if (!head.ledger) {
         errors.push(`No ${head.head} input ledger is configured.`);
@@ -150,7 +150,7 @@ export function serializePurchaseVoucher(pi: any, ctx: PurchaseBuildContext) {
         positive: true,
         vatExpAmount: true,
         extra:
-          list("RATEOFINVOICETAX", tag("RATEOFINVOICETAX", num(rateValue, 2).replace(/\.00$/, ""))) +
+          list("RATEOFINVOICETAX", tag("RATEOFINVOICETAX", num(head.rate ?? rateValue, 2).replace(/\.00$/, ""))) +
           tag("ROUNDTYPE", "Normal Rounding") +
           tag("ROUNDLIMIT", "1"),
       });
