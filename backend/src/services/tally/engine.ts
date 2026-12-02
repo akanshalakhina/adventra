@@ -351,9 +351,11 @@ export function detectLineMode(
   const gst = doc.gst === null || doc.gst === undefined ? null : round2(Number(doc.gst));
   const grand = doc.grandTotal === null || doc.grandTotal === undefined ? null : round2(Number(doc.grandTotal));
   if (taxable !== null && Math.abs(sumLine - taxable) <= 0.05) return "exclusive";
-  if (grand !== null && Math.abs(sumLine - grand) <= 0.05) return "inclusive";
-  if (taxable !== null && gst !== null && Math.abs(sumLine - (taxable + gst)) <= 0.05) return "inclusive";
-  return "inclusive";
+  if (gst !== null && gst > 0) {
+    if (grand !== null && Math.abs(sumLine - grand) <= 0.05) return "inclusive";
+    if (taxable !== null && Math.abs(sumLine - (taxable + gst)) <= 0.05) return "inclusive";
+  }
+  return "exclusive";
 }
 
 export function splitLine(lineAmount: number, rateValue: number, mode: "inclusive" | "exclusive") {

@@ -243,7 +243,12 @@ export function serializeSalesVoucher(inv: any, ctx: SalesBuildContext) {
     debtor?.postalCode ||
     debtor?.pincode ||
     debtor?.billingAddresses?.[0]?.postalCode ||
-    extractPincode(buyerAddress, debtor?.billingAddress) ||
+    extractPincode(
+      buyerAddress,
+      debtor?.billingAddress,
+      debtor?.address,
+      debtor?.billingAddresses?.[0]?.address
+    ) ||
     "";
   const buyerRegistrationType =
     buyerGstin && isValidGstin(buyerGstin)

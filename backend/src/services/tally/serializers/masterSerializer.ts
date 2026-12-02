@@ -33,7 +33,7 @@ export function serializeCustomerMaster(debtor: any, config: TallyConfig): strin
     debtor.postalCode ||
     debtor.pincode ||
     primaryBillingAddress?.postalCode ||
-    extractPincode(debtor.billingAddress, address) ||
+    extractPincode(debtor.billingAddress, debtor.address, primaryBillingAddress?.address, address) ||
     "";
   const addressLines = [address, [city, state, postal].filter(Boolean).join(", ")].filter(Boolean) as string[];
 

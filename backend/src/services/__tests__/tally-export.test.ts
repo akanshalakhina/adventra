@@ -252,6 +252,8 @@ describe("Voucher Serializers", () => {
       placeOfSupply: "Delhi", // Inter-state from UP
       consigneePlace: "Dehradun",
       grandTotal: 9535.0,
+      subtotal: 9080.95,
+      gstTotal: 454.05,
       lines: [
         {
           productId: "p1",
@@ -328,6 +330,8 @@ describe("Voucher Serializers", () => {
       consigneeGstin: debtor.gstin,
       consigneePostalCode: "248001",
       grandTotal: 9535,
+      subtotal: 9080.95,
+      gstTotal: 454.05,
       lines: [
         {
           productId: "p1",
@@ -390,6 +394,8 @@ describe("Voucher Serializers", () => {
       placeOfSupply: "Delhi",
       consigneeState: "Delhi",
       grandTotal: 100,
+      subtotal: 95.24,
+      gstTotal: 4.76,
       lines: [
         { productId: "p1", quantity: 1, unitPrice: 100, gstRate: 5, unit: "pics" },
       ],
@@ -520,6 +526,8 @@ describe("Voucher Serializers", () => {
       customerName: "Sunrise Traders",
       placeOfSupply: "Uttar Pradesh",
       grandTotal: 2383.75,
+      subtotal: 2270.24,
+      gstTotal: 113.51,
       lines: [
         {
           productId: "p1",
@@ -560,6 +568,8 @@ describe("Voucher Serializers", () => {
       customerName: "Metro Retail",
       placeOfSupply: "Chandigarh",
       grandTotal: 2383.75,
+      subtotal: 2270.24,
+      gstTotal: 113.51,
       lines: [
         {
           productId: "p1",
@@ -591,6 +601,8 @@ describe("Voucher Serializers", () => {
       consigneeState: "Delhi",
       consigneeStateCode: "07",
       grandTotal: 2383.75,
+      subtotal: 2270.24,
+      gstTotal: 113.51,
       lines: [
         {
           productId: "p1",
