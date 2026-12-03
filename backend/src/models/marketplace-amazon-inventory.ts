@@ -52,17 +52,43 @@ export async function get(id: string) {
   return db.getItem(pk, sk) as Promise<MarketplaceAmazonInventory | null>;
 }
 
-export async function findBySku(clientId: string, sellerSku: string): Promise<MarketplaceAmazonInventory | null> {
-  const { items } = await list(clientId, { limit: 1000 });
-  return items.find((i) => i.sellerSku === sellerSku) || null;
+/**
+ * Every inventory record a client has, keyed by seller SKU, read once across all
+ * pages. The sync builds this once per run instead of querying per SKU. When a SKU
+ * has more than one record, the most recently updated one is used.
+ */
+export async function mapBySku(clientId: string): Promise<Map<string, MarketplaceAmazonInventory>> {
+  const bySku = new Map<string, MarketplaceAmazonInventory>();
+  let startKey: Record<string, any> | undefined;
+  do {
+    const { items, lastKey } = await list(clientId, { limit: 1000, exclusiveStartKey: startKey });
+    for (const i of items) {
+      const current = bySku.get(i.sellerSku);
+      if (!current || String(i.updatedAt ?? "") > String(current.updatedAt ?? "")) bySku.set(i.sellerSku, i);
+    }
+    startKey = lastKey;
+  } while (startKey);
+  return bySku;
 }
 
-export async function upsert(data: Partial<MarketplaceAmazonInventory> & {
-  clientId: string;
-  marketplaceId: string;
-  sellerSku: string;
-}) {
-  const existing = await findBySku(data.clientId, data.sellerSku);
+/** Finds inventory by SKU across ALL of the client's records (not just the newest 1000). */
+export async function findBySku(clientId: string, sellerSku: string): Promise<MarketplaceAmazonInventory | null> {
+  return (await mapBySku(clientId)).get(sellerSku) ?? null;
+}
+
+/**
+ * Creates or updates the inventory record for a SKU. Pass `existing` (from
+ * mapBySku) to skip the lookup; leave it out and it is looked up here.
+ */
+export async function upsert(
+  data: Partial<MarketplaceAmazonInventory> & {
+    clientId: string;
+    marketplaceId: string;
+    sellerSku: string;
+  },
+  existingRecord?: MarketplaceAmazonInventory | null,
+) {
+  const existing = existingRecord !== undefined ? existingRecord : await findBySku(data.clientId, data.sellerSku);
   const now = db.nowISO();
   const id = existing?.id ?? uuid();
   const total = Number(data.availableQuantity || 0) + Number(data.reservedQuantity || 0) + Number(data.inboundQuantity || 0) + Number(data.unfulfillableQuantity || 0);

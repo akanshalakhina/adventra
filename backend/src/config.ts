@@ -191,6 +191,11 @@ export const config = {
     applicationStatus: process.env.AMAZON_APPLICATION_STATUS || null,
     lwaEndpoint: process.env.AMAZON_LWA_ENDPOINT || "https://api.amazon.com/auth/o2/token",
     syncLookbackDays: parseInt(process.env.AMAZON_SYNC_LOOKBACK_DAYS || "30", 10),
+    // One Amazon seller account is shared by every user. When this is set to a
+    // user id, Amazon data is synced and stored once under that id and every
+    // user reads it from there. When it is empty, each user keeps their own copy
+    // (the old behaviour).
+    sharedClientId: (process.env.AMAZON_SHARED_CLIENT_ID || "").trim() || null,
     orderRetentionDays: Math.max(
       1,
       parseInt(process.env.AMAZON_ORDER_RETENTION_DAYS || "7", 10) || 7,

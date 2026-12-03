@@ -54,17 +54,45 @@ export async function get(id: string) {
   return db.getItem(pk, sk) as Promise<MarketplaceAmazonListing | null>;
 }
 
-export async function findBySku(clientId: string, sellerSku: string): Promise<MarketplaceAmazonListing | null> {
-  const { items } = await list(clientId, { limit: 1000 });
-  return items.find((l) => l.sellerSku === sellerSku) || null;
+/**
+ * Every listing a client has, keyed by seller SKU, read once across all pages.
+ *
+ * The sync builds this map once per run and looks each SKU up in it, instead of
+ * querying the client's listings again for every SKU. When a SKU has more than
+ * one record (older duplicates), the most recently updated one is used.
+ */
+export async function mapBySku(clientId: string): Promise<Map<string, MarketplaceAmazonListing>> {
+  const bySku = new Map<string, MarketplaceAmazonListing>();
+  let startKey: Record<string, any> | undefined;
+  do {
+    const { items, lastKey } = await list(clientId, { limit: 1000, exclusiveStartKey: startKey });
+    for (const l of items) {
+      const current = bySku.get(l.sellerSku);
+      if (!current || String(l.updatedAt ?? "") > String(current.updatedAt ?? "")) bySku.set(l.sellerSku, l);
+    }
+    startKey = lastKey;
+  } while (startKey);
+  return bySku;
 }
 
-export async function upsert(data: Partial<MarketplaceAmazonListing> & {
-  clientId: string;
-  marketplaceId: string;
-  sellerSku: string;
-}) {
-  const existing = await findBySku(data.clientId, data.sellerSku);
+/** Finds a listing by SKU across ALL of the client's listings (not just the newest 1000). */
+export async function findBySku(clientId: string, sellerSku: string): Promise<MarketplaceAmazonListing | null> {
+  return (await mapBySku(clientId)).get(sellerSku) ?? null;
+}
+
+/**
+ * Creates or updates the listing for a SKU. Pass `existing` (from mapBySku) to
+ * skip the lookup; leave it out and the listing is looked up here.
+ */
+export async function upsert(
+  data: Partial<MarketplaceAmazonListing> & {
+    clientId: string;
+    marketplaceId: string;
+    sellerSku: string;
+  },
+  existingRecord?: MarketplaceAmazonListing | null,
+) {
+  const existing = existingRecord !== undefined ? existingRecord : await findBySku(data.clientId, data.sellerSku);
   const now = db.nowISO();
   const id = existing?.id ?? uuid();
 

@@ -117,7 +117,11 @@ export class DeleteCommand extends Command {}
 export class QueryCommand extends Command {}
 export class ScanCommand extends Command {}
 
+/** Every command sent, by class name (e.g. "QueryCommand"), so tests can count reads. */
+export const sentCommands: string[] = [];
+
 async function send(cmd: Command): Promise<any> {
+  sentCommands.push(cmd.constructor.name);
   const input = cmd.input;
   if (cmd instanceof GetCommand) return { Item: clone(table.get(keyOf(input.Key))) };
   if (cmd instanceof BatchGetCommand) {
@@ -171,18 +175,31 @@ async function send(cmd: Command): Promise<any> {
     const values = input.ExpressionAttributeValues;
     let items = [...table.values()].filter((i) => i[pkField] === values[":pk"]);
     if (values[":type"]) items = items.filter((i) => String(i[skField] ?? "").startsWith(values[":type"]));
-    items.sort((a, b) => String(a[skField]).localeCompare(String(b[skField])));
+    // Ties on the index sort key are broken by the table key so pages are stable.
+    items.sort((a, b) => String(a[skField]).localeCompare(String(b[skField])) || keyOf(a as any).localeCompare(keyOf(b as any)));
     if (input.ScanIndexForward === false) items.reverse();
+    // Pagination like DynamoDB: start after ExclusiveStartKey, stop at Limit, and
+    // return LastEvaluatedKey while more items remain.
+    if (input.ExclusiveStartKey) {
+      const after = items.findIndex((i) => keyOf(i as any) === keyOf(input.ExclusiveStartKey));
+      items = after >= 0 ? items.slice(after + 1) : items;
+    }
+    const page = items.slice(0, input.Limit ?? items.length);
+    const last = page[page.length - 1];
     const names = input.ExpressionAttributeNames ?? {};
     const projection = input.ProjectionExpression
       ?.split(",")
       .map((attribute: string) => names[attribute.trim()] ?? attribute.trim());
     return {
-      Items: items.slice(0, input.Limit ?? items.length).map((item) =>
+      Items: page.map((item) =>
         projection
           ? Object.fromEntries(projection.filter((name: string) => name in item).map((name: string) => [name, item[name]]))
           : clone(item),
       ),
+      LastEvaluatedKey:
+        page.length < items.length && last
+          ? { pk: last.pk, sk: last.sk, ...(field ? { [pkField]: last[pkField], [skField]: last[skField] } : {}) }
+          : undefined,
     };
   }
   if (cmd instanceof ScanCommand) {
