@@ -195,6 +195,11 @@ export interface GoodsSalesOrder {
   currentOwnerRole: string | null;
   nextRequiredAction: string | null;
   nextDueDate: string | null;
+  // ── Marketplace origin (null for orders entered in WhizUnik). ──
+  /** Marketplace the order came from: "Amazon", "Flipkart", "Myntra". */
+  channel?: string | null;
+  /** The marketplace's own order id (Amazon Order ID etc.), unique per channel. */
+  externalOrderId?: string | null;
   lines: GoodsSalesOrderLine[];
   totalQty: number;
   subtotal: number;
@@ -487,7 +492,11 @@ export async function create(
     notes: data.notes || null,
     documents: data.documents || [],
     status,
-    manualStatus: status as GoodsSalesOrder["manualStatus"],
+    // A dispatch-derived status (an order created already shipped) is not a
+    // manual status; fall back to "confirmed" as the order's manual state.
+    manualStatus: (MANUAL_STATUSES.includes(status) ? status : "confirmed") as GoodsSalesOrder["manualStatus"],
+    channel: data.channel || null,
+    externalOrderId: data.externalOrderId || null,
     reviewedBy: data.reviewedBy || null,
     reviewedAt: data.reviewedAt || null,
     salesReviewedBy: data.salesReviewedBy || null,

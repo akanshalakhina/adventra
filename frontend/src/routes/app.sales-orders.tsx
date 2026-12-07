@@ -140,6 +140,8 @@ type SO = {
   /** Delivery city (dependent on state via dropdown). */
   city: string | null;
   buyer_order_no: string | null;
+  /** Marketplace the order came from (Amazon, Flipkart, Myntra); null for orders entered here. */
+  channel?: string | null;
   reference_no: string | null;
   delivery_note: string | null;
   dispatch_doc_no: string | null;
@@ -680,6 +682,14 @@ export function SalesOrdersPage(
 
                             <td className="px-5 py-3 font-mono text-xs">
                               {s.so_number}
+                              {s.channel && (
+                                <span
+                                  className="ml-2 rounded border border-border px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground"
+                                  title={`Imported from ${s.channel}`}
+                                >
+                                  {s.channel}
+                                </span>
+                              )}
                               <div className="text-[10px] text-muted-foreground">
                                 {fmtDate(s.order_date)}
                               </div>

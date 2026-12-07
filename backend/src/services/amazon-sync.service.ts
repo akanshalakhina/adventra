@@ -15,6 +15,7 @@ import {
 } from "../lib/amazon-order-retention.js";
 import { amazonApplicationStatus, type DashboardStatus } from "../lib/amazon-application-status.js";
 import { amazonSyncClientIds, sharedAmazonClientId } from "../lib/amazon-client.js";
+import { syncMarketplaceSalesOrders } from "./marketplace-sales-orders.service.js";
 
 type Module = SyncStatusModel.MarketplaceAmazonSyncStatus["module"];
 
@@ -297,6 +298,26 @@ export class AmazonSyncService {
         log.warn({ operation: "syncAll", stage: "after", config: { failedModule: module, status: result.status, error: result.error } });
       }
     }
+    // Mirror marketplace orders into the WhizUnik Sales Order list. Runs after
+    // orders and items so new orders arrive with their lines; idempotent, and a
+    // failure here never fails the Amazon sync itself.
+    const ordersStatus = results["orders"]?.status;
+    if (ordersStatus && !["Failed", "AuthenticationError", "AccessRestricted", "NotConfigured"].includes(ordersStatus)) {
+      try {
+        const soResults = await syncMarketplaceSalesOrders(clientId);
+        for (const r of soResults) {
+          log.info({
+            operation: "syncAll.salesOrders",
+            stage: "after",
+            config: { channel: r.channel, seen: r.seen, created: r.created, updated: r.updated, skipped: r.skipped, failed: r.failed },
+          });
+          if (r.failed) log.warn({ operation: "syncAll.salesOrders", stage: "error", config: { channel: r.channel, errors: r.errors.slice(0, 5) } });
+        }
+      } catch (err: any) {
+        log.error({ operation: "syncAll.salesOrders", stage: "error", errorMessage: err?.message || String(err) });
+      }
+    }
+
     log.info({ operation: "syncAll", stage: "after", config: { modulesCompleted: modules.length } });
     return results;
   }
